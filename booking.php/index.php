@@ -1,0 +1,51 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/includes/db_connect.php';
+require_once __DIR__ . '/includes/auth.php';
+
+if (is_staff()) {
+    redirect('/admin/movies.php');
+}
+
+$trending = $conn->query("
+    SELECT m.MovieID, m.MovieName, COUNT(t.TicketID) AS tickets
+    FROM Movie m
+    LEFT JOIN Showtime s ON s.MovieID = m.MovieID
+    LEFT JOIN Ticket t ON t.ShowtimeID = s.ShowtimeID
+    LEFT JOIN `Order` o ON o.OrderID = t.OrderID AND o.PaymentStatus = 'Paid'
+    GROUP BY m.MovieID, m.MovieName
+    ORDER BY tickets DESC, m.MovieName ASC
+    LIMIT 10
+")->fetch_all(MYSQLI_ASSOC);
+
+$movies = $conn->query("SELECT * FROM Movie ORDER BY Status DESC, MovieName")->fetch_all(MYSQLI_ASSOC);
+
+$pageTitle = 'Now Showing';
+$navActive = 'home';
+require __DIR__ . '/includes/header.php';
+?>
+<h2>Top 10 Trending Movies</h2>
+<p class="muted">Ranked automatically from successfully paid ticket bookings.</p>
+<div class="trending">
+    <?php foreach ($trending as $i => $row): ?>
+        <div class="trend-item">
+            <span><strong>#<?= $i + 1 ?></strong> <?= h($row['MovieName']) ?></span>
+            <span class="muted"><?= (int) $row['tickets'] ?> paid tickets</span>
+        </div>
+    <?php endforeach; ?>
+</div>
+
+<div class="movie-grid">
+    <?php foreach ($movies as $movie): ?>
+        <article class="movie-card">
+            <div class="poster"><?= h($movie['MovieName']) ?></div>
+            <div class="body">
+                <span class="badge <?= $movie['Status'] === 'Now Showing' ? 'badge-now' : 'badge-soon' ?>"><?= h($movie['Status']) ?></span>
+                <p class="muted"><?= h($movie['MovieType']) ?> · <?= (int) $movie['MovieDuration'] ?> min · <?= h($movie['MovieLanguage']) ?></p>
+                <p><?= h(mb_strimwidth($movie['Description'], 0, 90, '…')) ?></p>
+                <a class="btn btn-primary" href="<?= h(APP_BASE) ?>/customer/showtimes.php?movie=<?= (int) $movie['MovieID'] ?>">Book tickets</a>
+            </div>
+        </article>
+    <?php endforeach; ?>
+</div>
+<?php require __DIR__ . '/includes/footer.php'; ?>
