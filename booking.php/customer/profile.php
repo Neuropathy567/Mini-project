@@ -8,7 +8,7 @@ $userId = (int) current_user()['UserID'];
 $stmt = $conn->prepare('SELECT * FROM User WHERE UserID = ?');
 $stmt->bind_param('i', $userId);
 $stmt->execute();
-$user = $stmt->get_result()->fetch_assoc();
+$profile = $stmt->get_result()->fetch_assoc();
 $errors = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -23,6 +23,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!str_contains($email, '@') || !str_contains($email, '.com')) {
         $errors[] = 'Email must contain @ and .com.';
     }
+    if ($phone === '') {
+        $errors[] = 'Phone number cannot be empty.';
+    }
+    
     if (!$errors) {
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_BCRYPT);
@@ -37,9 +41,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $_SESSION['flash_success'] = 'Profile updated.';
         redirect('/customer/profile.php');
     }
-    $user['UserName'] = $name;
-    $user['UserEmail'] = $email;
-    $user['UserPhone'] = $phone;
+    $profile['UserName'] = $name;
+    $profile['UserEmail'] = $email;
+    $profile['UserPhone'] = $phone;
 }
 
 $pageTitle = 'My Profile';
@@ -53,11 +57,11 @@ require dirname(__DIR__) . '/includes/header.php';
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <label>Full Name</label>
-        <input type="text" name="UserName" value="<?= h($user['UserName']) ?>">
+        <input type="text" name="UserName" value="<?= h($profile['UserName']) ?>">
         <label style="margin-top:12px;display:block;">Email</label>
-        <input type="email" name="UserEmail" value="<?= h($user['UserEmail']) ?>">
+        <input type="email" name="UserEmail" value="<?= h($profile['UserEmail']) ?>">
         <label style="margin-top:12px;display:block;">Phone</label>
-        <input type="text" name="UserPhone" value="<?= h((string) $user['UserPhone']) ?>">
+        <input type="text" name="UserPhone" value="<?= h((string) ($profile['UserPhone'] ?? '')) ?>">
         <label style="margin-top:12px;display:block;">New password (optional)</label>
         <input type="password" name="password" placeholder="Leave blank to keep current password">
         <div class="form-actions">
