@@ -1,3 +1,4 @@
+// install.php is a one-time script to create the database schema and insert an initial admin user. It should be removed after use.
 <?php
 declare(strict_types=1);
 
@@ -11,10 +12,12 @@ if ($sql === false) {
     exit('Missing sql/schema.sql');
 }
 
+// schema.sql drops existing tables, so this installer is for fresh or intentionally reset databases only.
 if (!$mysqli->multi_query($sql)) {
     exit('Schema import failed: ' . $mysqli->error);
 }
 do {
+    // multi_query() requires each result set to be consumed before it can advance.
     if ($result = $mysqli->store_result()) {
         $result->free();
     }

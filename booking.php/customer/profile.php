@@ -28,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     
     if (!$errors) {
+        // An empty password field means the existing password hash should remain unchanged.
         if ($password !== '') {
             $hash = password_hash($password, PASSWORD_BCRYPT);
             $upd = $conn->prepare('UPDATE User SET UserName=?, UserEmail=?, UserPhone=?, UserPassword=? WHERE UserID=?');
@@ -37,6 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $upd->bind_param('sssi', $name, $email, $phone, $userId);
         }
         $upd->execute();
+        // Refresh the session after saving so the header reflects the changed account details.
         refresh_user_session($conn);
         $_SESSION['flash_success'] = 'Profile updated.';
         redirect('/customer/profile.php');
@@ -54,6 +56,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <?php foreach ($errors as $error): ?>
         <div class="alert alert-error"><?= h($error) ?></div>
     <?php endforeach; ?>
+    // The profile form allows customers to update their name, email, phone number, and optionally change their password. If the password field is left blank, the existing password remains unchanged.
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <label>Full Name</label>

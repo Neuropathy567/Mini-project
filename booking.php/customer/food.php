@@ -7,6 +7,7 @@ require_login();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $quantities = [];
+    // Store only selected IDs and quantities; checkout reloads prices and stock from the database.
     foreach ((array) ($_POST['food_qty'] ?? []) as $foodId => $quantity) {
         $foodId = (int) $foodId;
         $quantity = max(0, (int) $quantity);
@@ -27,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $q = trim((string) ($_GET['q'] ?? ''));
 $category = (string) ($_GET['category'] ?? '');
+// Build only the filters the customer selected; bind their values to keep the SQL structure fixed.
 $sql = 'SELECT * FROM Food WHERE FoodQty > 0';
 $types = '';
 $params = [];
@@ -54,6 +56,7 @@ $navActive = 'food';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <form class="filter-bar" method="get">
+    // The food filter bar allows customers to search for food items by name and filter by category. The form submits via GET, and the selected filters are preserved in the input fields.
     <div>
         <label>Search Food</label>
         <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search by food name">
@@ -79,6 +82,7 @@ require dirname(__DIR__) . '/includes/header.php';
             ?>
             <article class="food-card">
                 <div class="body">
+                    // Each food card displays the food name, category, price, stock status (Low Stock or Available), and an input field for the customer to specify the desired quantity. The quantity input is limited to the available stock.
                     <h3><?= h($item['FoodName']) ?></h3>
                     <p class="muted"><?= h($item['FoodType']) ?> · <?= money_rm((float) $item['FoodPrice']) ?></p>
                     <span class="badge <?= $low ? 'badge-warn' : 'badge-ok' ?>"><?= $low ? 'Low Stock' : 'Available' ?></span>

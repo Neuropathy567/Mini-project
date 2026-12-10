@@ -1,3 +1,4 @@
+<!-- Close the shared page shell opened by includes/header.php. -->
         </main>
     </div>
 </div>

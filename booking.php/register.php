@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/auth.php';
 $errors = [];
 $values = ['name' => '', 'email' => '', 'phone' => '', 'gender' => 'Male'];
 
+// If the user is already logged in, redirect them to the home page instead of showing the registration form.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $values['name'] = trim((string) ($_POST['name'] ?? ''));
@@ -31,7 +32,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($check->get_result()->fetch_assoc()) {
             $errors['email'] = 'This email is already registered.';
         } else {
+            // Store only a one-way password hash; never save the submitted password itself.
             $hash = password_hash($password, PASSWORD_BCRYPT);
+            // New accounts start as customers in the base loyalty tier with no earned points.
             $tier = 1;
             $role = 1;
             $zero = 0;
@@ -47,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Create Account';
 $navActive = 'home';
 require __DIR__ . '/includes/header.php';
+// The registration form does not require the user to be logged in, so no auth check is performed here.
 ?>
 <div class="card auth-card">
     <p class="muted">Register as a customer to book tickets, earn loyalty points and pre-order food.</p>

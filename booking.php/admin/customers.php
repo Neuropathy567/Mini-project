@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = (string) ($_POST['action'] ?? '');
     if ($action === 'delete') {
         $id = (int) ($_POST['user_id'] ?? 0);
+        // Staff cannot deactivate the account they are currently using.
         if ($id !== (int) current_user()['UserID']) {
             $stmt = $conn->prepare('UPDATE User SET MembershipStatus = ? WHERE UserID = ?');
             $status = 'Inactive';
@@ -31,6 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $conn->prepare('UPDATE User SET UserName=?, UserEmail=?, UserPhone=?, TierID=?, PointsBalance=?, TotalPoints=? WHERE UserID=? AND UserRole=1');
                 $stmt->bind_param('sssiiii', $name, $email, $phone, $tier, $points, $total, $id);
                 $stmt->execute();
+                // Recalculate tier from total earned points instead of trusting the submitted tier value.
                 update_member_tier($conn, $id);
                 $_SESSION['flash_success'] = 'Customer updated.';
             } else {
@@ -50,10 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $q = trim((string) ($_GET['q'] ?? ''));
+// Restrict this manager to customer accounts; staff accounts are managed separately.
 $sql = "SELECT u.*, t.TierName FROM User u JOIN UserTier t ON t.TierID = u.TierID WHERE u.UserRole = 1";
 $types = '';
 $params = [];
 if ($q !== '') {
+    // Search fields share one bound value rather than being interpolated into SQL.
     $sql .= ' AND (u.UserName LIKE ? OR u.UserEmail LIKE ? OR u.UserPhone LIKE ?)';
     $types = 'sss';
     $like = '%' . $q . '%';
@@ -81,6 +85,7 @@ $navActive = 'members';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="toolbar">
+    // The toolbar provides a search form for staff to filter the customer list by name, email, or phone number. The form submits via GET, and the search term is preserved in the input field after submission.
     <form method="get" class="filter-bar" style="flex:1;margin:0">
         <div>
             <label>Search Member</label>
@@ -92,6 +97,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <div class="card" style="margin-bottom:18px">
+    // The member form allows staff to add a new customer or edit an existing customer's details. It includes fields for the customer's full name, email, phone number, membership tier, point balance, and total points earned. The form uses CSRF protection and displays validation errors if any required fields are missing or invalid. When submitted, the form processes the input and either updates an existing customer or adds a new one to the database.
     <h3><?= $editUser ? 'Update member' : 'Add new member' ?></h3>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
@@ -131,6 +137,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <div class="card">
+    // The member list table displays all customer accounts in the system, including their name, email, phone number, membership tier, point balance, total points earned, and membership status (Active or Inactive). Staff can manage customer accounts efficiently using this interface. Each row includes actions to edit or deactivate the customer's account. The table is populated with data from the database and allows filtering by search term.
     <table>
         <thead>
         <tr><th>Name</th><th>Email</th><th>Phone</th><th>Tier</th><th>Points</th><th>Status</th><th>Actions</th></tr>

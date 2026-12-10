@@ -22,9 +22,11 @@ if (!$show) {
 }
 
 $userId = (int) current_user()['UserID'];
+// Expired holds must be removed before current availability is calculated.
 $conn->query("DELETE FROM SeatHold WHERE ExpiresAt < NOW()");
 
 $taken = [];
+// Cancelled/refunded tickets remain in history but must not block their seats.
 $tstmt = $conn->prepare("SELECT t.SeatNumber FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE t.ShowtimeID = ? AND o.PaymentStatus NOT IN ('Cancelled', 'Refunded')");
 $tstmt->bind_param('i', $showtimeId);
 $tstmt->execute();
@@ -41,6 +43,7 @@ foreach ($hstmt->get_result() as $row) {
 
 $currentSeats = [];
 if ($editOrder > 0) {
+    // Temporarily free this customer's own pending seats while they choose replacements.
     $ostmt = $conn->prepare("SELECT t.SeatNumber FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE o.OrderID = ? AND o.UserID = ? AND o.PaymentStatus = 'Pending'");
     $ostmt->bind_param('ii', $editOrder, $userId);
     $ostmt->execute();
@@ -54,6 +57,7 @@ $rows = range('A', chr(ord('A') + (int) $show['RowsCount'] - 1));
 $cols = (int) $show['SeatsPerRow'];
 $errors = [];
 
+// The seat selection form is submitted via POST, and the selected seats are held for 5 minutes while the user completes checkout.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $selected = array_values(array_filter(array_map('strval', (array) ($_POST['seats'] ?? []))));
@@ -87,6 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $check = $conn->prepare("SELECT t.TicketID FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE t.ShowtimeID = ? AND t.SeatNumber = ? AND o.PaymentStatus NOT IN ('Cancelled', 'Refunded') FOR UPDATE");
             $hold = $conn->prepare('INSERT INTO SeatHold (ShowtimeID, SeatNumber, UserID, ExpiresAt) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))');
+            // Hold the entire selection in one transaction so partial seat selections are not left behind.
             foreach ($tickets as $ticket) {
                 if (in_array($ticket['seat'], $currentSeats, true)) {
                     continue;
@@ -123,6 +128,7 @@ $pageTitle = 'Select Seats';
 $navActive = 'home';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
+// The seat selection page shows the movie name, showtime details, and a visual seat map. Customers can select available seats and specify ticket types before proceeding to checkout.
 <div class="card">
     <h2><?= h($show['MovieName']) ?></h2>
     <p class="muted"><?= h($show['ShowDate']) ?> · <?= h(substr((string) $show['StartTime'], 0, 5)) ?> · <?= h($show['HallType']) ?> · <?= money_rm((float) $show['BasePrice']) ?></p>

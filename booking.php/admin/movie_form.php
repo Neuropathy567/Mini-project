@@ -44,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $posterUrl = trim((string) ($_POST['PosterUrl'] ?? ''));
     $movie['Status'] = (string) ($_POST['Status'] ?? 'Now Showing');
 
+    // Validate the poster file upload if a file was submitted. Check for upload errors, validate the MIME type against allowed image types, and ensure the file size is within limits. If valid, move the uploaded file to the designated directory and generate a URL for it. If any validation fails, set an error message in the $errors array.
     if (isset($_FILES['PosterFile']) && ($_FILES['PosterFile']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         $upload = $_FILES['PosterFile'];
         $allowedTypes = [
@@ -52,6 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'image/gif' => 'gif',
             'image/webp' => 'webp',
         ];
+        // Prefer the detected MIME type over the browser-provided upload header.
         $mimeType = (string) ($upload['type'] ?? '');
         if (isset($upload['tmp_name']) && is_uploaded_file($upload['tmp_name']) && class_exists('finfo')) {
             $fileInfo = new finfo(FILEINFO_MIME_TYPE);
@@ -72,6 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $errors['PosterFile'] = 'Could not create the poster upload folder.';
             } else {
                 $extension = $allowedTypes[$mimeType];
+                // Random suffixes avoid collisions and do not trust user-supplied filenames.
                 $filename = 'poster_' . ($id > 0 ? $id . '_' : '') . bin2hex(random_bytes(8)) . '.' . $extension;
                 $target = $uploadDir . '/' . $filename;
                 if (!move_uploaded_file($upload['tmp_name'], $target)) {
@@ -83,6 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
+    // Validate the poster URL if provided. Ensure that it is a valid URL or a relative path starting with a forward slash. If the validation fails, set an error message in the $errors array.
     if ($posterUrl !== '' && !filter_var($posterUrl, FILTER_VALIDATE_URL) && str_starts_with($posterUrl, '/') !== true) {
         $errors['PosterUrl'] = 'Enter a valid poster URL or keep this field empty.';
     }
@@ -116,6 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (!$errors) {
         $duration = (int) $movie['MovieDuration'];
+        // Keep the database nullable for movies that have no announced release date.
         $release = $movie['ReleaseDate'] !== '' ? $movie['ReleaseDate'] : null;
         if ($id > 0) {
             $stmt = $conn->prepare('UPDATE Movie SET MovieName=?, MovieType=?, MovieDuration=?, MovieLanguage=?, Rating=?, ReleaseDate=?, Description=?, PosterUrl=?, Status=? WHERE MovieID=?');
@@ -137,6 +142,7 @@ $navActive = 'movies';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
+    // The movie form allows staff to add or edit a movie in the system. It includes fields for the movie title, genre, duration, language, rating, release date, description, poster image (either uploaded or via URL), and status (Now Showing or Coming Soon). The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing movie or adds a new one to the database.
     <form method="post" enctype="multipart/form-data" novalidate>
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="form-grid">

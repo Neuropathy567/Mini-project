@@ -17,16 +17,19 @@ try {
 }
 
 if (!defined('APP_BASE')) {
+    // Keep generated links rooted at this app when it runs inside the XAMPP htdocs folder.
     define('APP_BASE', '/cinema_Booking/booking.php');
 }
 
 function h(?string $value): string
 {
+    // Escape values at HTML output boundaries to prevent markup injection.
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
 
 function redirect(string $path): void
 {
+    // Exit after sending the redirect so the original page cannot continue rendering.
     header('Location: ' . APP_BASE . $path);
     exit;
 }

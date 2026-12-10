@@ -4,6 +4,7 @@ require_once __DIR__ . '/db_connect.php';
 require_once __DIR__ . '/auth.php';
 $pageTitle = $pageTitle ?? 'Cinema Ticket Booking';
 $navActive = $navActive ?? '';
+// The shared header uses the current session to render the account controls.
 $user = current_user();
 $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
 ?>
@@ -23,6 +24,7 @@ $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
             <strong>Management System</strong>
         </div>
         <nav class="side-nav">
+            <!-- Hiding links improves navigation; each protected endpoint still checks the user's role. -->
             <?php if (is_staff()): ?>
                 <a class="<?= $navActive === 'movies' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/movies.php">Movies</a>
                 <a class="<?= $navActive === 'showtimes' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/showtimes.php">Showtimes</a>
@@ -45,6 +47,7 @@ $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
     <div class="main-wrap">
         <header class="topbar">
             <h1><?= h($pageTitle) ?></h1>
+            // The topbar shows the current user's name and a logout link, or login/signup links for guests.
             <div class="topbar-user">
                 <?php if ($user): ?>
                     <span><?= h($user['UserName']) ?></span>
@@ -56,6 +59,7 @@ $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
                 <?php endif; ?>
             </div>
         </header>
+        // The main content area is filled by each page's own template.
         <main class="content">
             <?php if ($msg = flash('flash_success')): ?>
                 <div class="alert alert-success"><?= h($msg) ?></div>

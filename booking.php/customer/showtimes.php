@@ -14,6 +14,7 @@ if (!$movie) {
     redirect('/index.php');
 }
 
+// An empty hall type shows all upcoming screenings; a selected type is matched exactly.
 $stmt = $conn->prepare("
     SELECT s.*, h.HallType, c.Location
     FROM Showtime s
@@ -29,10 +30,12 @@ $stmt->execute();
 $showtimes = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $hallTypes = $conn->query('SELECT DISTINCT HallType FROM Hall ORDER BY HallType')->fetch_all(MYSQLI_ASSOC);
 
+// Keep the selected filter in the query string so it survives form submission.
 $pageTitle = $movie['MovieName'];
 $navActive = 'home';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
+// The movie detail page shows the poster, description, and a filterable list of upcoming showtimes for this movie.
 <div class="card">
     <?php if (!empty($movie['PosterUrl'])): ?>
         <img class="movie-detail-poster" src="<?= h((string) $movie['PosterUrl']) ?>" alt="<?= h($movie['MovieName']) ?> poster">
@@ -61,6 +64,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <tr><th>Location</th><th>Date</th><th>Time</th><th>Hall type</th><th>Price</th><th></th></tr>
             </thead>
             <tbody>
+                // Show a message if no showtimes match the selected hall type, otherwise list all matching showtimes with a "Select" button for each.
                 <?php if (!$showtimes): ?>
                     <tr><td colspan="6" class="muted">No upcoming showtimes match this hall type.</td></tr>
                 <?php else: ?>

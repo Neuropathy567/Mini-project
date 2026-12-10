@@ -12,6 +12,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $rewardId = (int) ($_POST['reward_id'] ?? 0);
     $conn->begin_transaction();
     try {
+        // Lock reward stock and the member balance together to prevent concurrent overspending.
         $stmt = $conn->prepare('SELECT * FROM Reward WHERE RewardID = ? FOR UPDATE');
         $stmt->bind_param('i', $rewardId);
         $stmt->execute();
@@ -27,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new RuntimeException('Not enough points.');
         }
         $pts = (int) $reward['PointsRequired'];
+        // Debit points and stock before recording redemption; the transaction rolls all three back on failure.
         $updU = $conn->prepare('UPDATE User SET PointsBalance = PointsBalance - ? WHERE UserID = ?');
         $updU->bind_param('ii', $pts, $userId);
         $updU->execute();
@@ -58,6 +60,7 @@ $navActive = 'loyalty';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card" style="margin-bottom:18px">
+    // The loyalty page shows the user's current tier, point balance, total points earned, and the next tier's requirements. It also lists available rewards for redemption and the user's redemption history.
     <h3><?= h($info['TierName']) ?> member</h3>
     <p>Point balance: <strong><?= (int) $info['PointsBalance'] ?></strong></p>
     <p>Total points earned: <strong><?= (int) $info['TotalPoints'] ?></strong></p>
@@ -70,6 +73,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <table>
         <thead><tr><th>Reward</th><th>Type</th><th>Benefit</th><th>Points</th><th>Stock</th><th></th></tr></thead>
         <tbody>
+        // The rewards table lists all available rewards, their type (voucher or other), the benefit (voucher amount and scope for vouchers), the points required for redemption, the current stock, and a "Redeem" button for each reward.
         <?php foreach ($rewards as $r): ?>
             <tr>
                 <td><?= h($r['RewardName']) ?></td>
@@ -100,6 +104,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <table>
         <thead><tr><th>Item</th><th>Points</th><th>Date</th><th>Status</th></tr></thead>
         <tbody>
+            // The redemption history table lists all rewards the user has redeemed, including the reward name, points deducted, redemption date, and current status (e.g., Available, Not applicable, etc.).
         <?php foreach ($history as $hrow): ?>
             <tr>
                 <td><?= h($hrow['RewardName']) ?></td>

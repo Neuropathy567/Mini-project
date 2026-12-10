@@ -9,6 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['order_id'] ?? 0);
     $status = (string) ($_POST['PaymentStatus'] ?? 'Paid');
     if (in_array($status, ['Pending', 'Paid', 'Refunded'], true)) {
+        // Cancellation is final here; staff may update other statuses but cannot reopen a cancelled order.
         $stmt = $conn->prepare('UPDATE `Order` SET PaymentStatus=? WHERE OrderID=? AND PaymentStatus <> "Cancelled"');
         $stmt->bind_param('si', $status, $id);
         $stmt->execute();
@@ -30,6 +31,7 @@ $navActive = 'payments';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
+    // The payments table displays a list of all orders, including the order ID, customer name, payment method, payment status, applied promo code (if any), total amount, and order date. Staff can update the payment status of each order using a dropdown menu. If an order has been cancelled, the dropdown is disabled to prevent further changes. The table allows staff to manage payment records efficiently.
     <table>
         <thead>
         <tr><th>Order</th><th>Customer</th><th>Method</th><th>Status</th><th>Promo</th><th>Total</th><th>Date</th><th></th></tr>

@@ -1,6 +1,7 @@
 CREATE DATABASE IF NOT EXISTS cinema_booking CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE cinema_booking;
 
+-- This is a fresh-install/reset script: the following drops permanently remove existing table data.
 DROP TABLE IF EXISTS FoodOrderDetail;
 DROP TABLE IF EXISTS Ticket;
 DROP TABLE IF EXISTS SeatHold;
@@ -159,6 +160,7 @@ CREATE TABLE Ticket (
   ShowtimeID INT(11) NOT NULL,
   TicketPrice DECIMAL(10,2) NOT NULL,
   PRIMARY KEY (TicketID),
+  -- Keep historical cancelled tickets while allowing the same seat to be booked again.
   KEY idx_ticket_showtime_seat (ShowtimeID, SeatNumber),
   CONSTRAINT fk_ticket_order FOREIGN KEY (OrderID) REFERENCES `Order`(OrderID) ON DELETE CASCADE,
   CONSTRAINT fk_ticket_showtime FOREIGN KEY (ShowtimeID) REFERENCES Showtime(ShowtimeID)
@@ -193,6 +195,7 @@ INSERT INTO UserTier (TierName, GetPointRate, RequiredPoints) VALUES
 ('Gold', 1.25, 500),
 ('Platinum', 1.50, 1500);
 
+-- Hall.CinemaID values below depend on these cinema rows being inserted in this order.
 INSERT INTO Cinema (CinemaName, Location) VALUES
 ('Starlight Cinema', 'Klcc'),
 ('Starlight Cinema', 'Lalaport'),
@@ -203,6 +206,7 @@ INSERT INTO Cinema (CinemaName, Location) VALUES
 ('Starlight Cinema', 'Sunway Velocity'),
 ('Starlight Cinema', 'Sunway Pyramid');
 
+-- Showtime seed HallID values below refer to halls in this insertion order.
 INSERT INTO Hall (HallType, Capacity, CinemaID, RowsCount, SeatsPerRow) VALUES
 ('Deluxe', 80, 1, 8, 10),
 ('Indulge', 80, 1, 8, 10),
@@ -259,6 +263,7 @@ INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, R
 ('Pixel Heist', 'Action', 110, 'English', 'PG13', '2026-01-10', 'Gamers are pulled into a virtual vault where stolen memories are currency.', '/cinema_Booking/booking.php/assets/images/posters/pixel-heist.svg', 'Coming Soon'),
 ('Moonlight Recipe', 'Romance', 108, 'Japanese', 'PG', '2026-02-14', 'A pastry chef and a night-shift astronomer share a tiny kitchen under the stars.', '/cinema_Booking/booking.php/assets/images/posters/moonlight-recipe.svg', 'Coming Soon');
 
+-- Seed screenings use relative dates so they stay near the install date.
 INSERT INTO Showtime (MovieID, HallID, ShowDate, StartTime, BasePrice) VALUES
 (1, 6, CURDATE(), '14:00:00', 22.00),
 (1, 1, CURDATE(), '19:30:00', 28.00),

@@ -160,6 +160,7 @@ td { padding: 14px 8px; border-top: 1px solid var(--border); font-size: 14px; }
   background: linear-gradient(135deg, #4c1d95, #7c3aed);
   color: #fff; display: flex; align-items: flex-end; padding: 12px; font-weight: 700;
 }
+/* Catalog cards use a fixed-height crop; detail and admin previews below preserve the whole poster. */
 .movie-card img.poster {
   display: block;
   width: 100%;
@@ -171,6 +172,7 @@ td { padding: 14px 8px; border-top: 1px solid var(--border); font-size: 14px; }
 }
 .poster-placeholder { background: linear-gradient(135deg, #4c1d95, #7c3aed); }
 .poster-preview {
+  /* Let the image keep its intrinsic ratio inside an admin preview boundary. */
   max-width: 350px;
   max-height: 385px;
   display: block;
@@ -181,6 +183,7 @@ td { padding: 14px 8px; border-top: 1px solid var(--border); font-size: 14px; }
   margin-bottom: 10px;
 }
 .movie-detail-poster {
+  /* Center the full poster without stretching it to fill the card width. */
   max-width: 560px;
   max-height: 370px;
   display: block;
@@ -220,6 +223,7 @@ td { padding: 14px 8px; border-top: 1px solid var(--border); font-size: 14px; }
   padding: 12px 16px; border-radius: 10px;
 }
 
+/* Collapse the desktop grids and sidebar into a single-column mobile layout. */
 @media (max-width: 900px) {
   .app-shell { flex-direction: column; }
   .sidebar { width: 100%; display: flex; gap: 16px; overflow-x: auto; }

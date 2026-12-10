@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $price = (float) ($_POST['BasePrice'] ?? 0);
     $today = date('Y-m-d');
     $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    // Browser time inputs normally post HH:MM; normalize that to seconds for strict parsing.
     $normalizedTime = preg_match('/^\d{2}:\d{2}(?::\d{2})?$/', $time)
         ? (strlen($time) === 5 ? $time . ':00' : $time)
         : '';
@@ -32,6 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $validDate = $dateValue && $dateValue->format('Y-m-d') === $date;
     $validTime = $timeValue && $timeValue->format('Y-m-d H:i:s') === $dateTimeInput;
     $validHall = false;
+    // The browser filters halls for convenience; validate the location/hall pairing on submission too.
     if ($hallId > 0 && $location !== '') {
         $hallLocationStmt = $conn->prepare('SELECT c.Location FROM Hall h JOIN Cinema c ON c.CinemaID = h.CinemaID WHERE h.HallID = ?');
         $hallLocationStmt->bind_param('i', $hallId);
@@ -39,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $hallLocation = $hallLocationStmt->get_result()->fetch_assoc();
         $validHall = $hallLocation && (string) $hallLocation['Location'] === $location;
     }
+    // Validate all required fields and ensure the showtime is in the future. If any validation fails, set an error message in the session. If all validations pass, insert the new showtime into the database and set a success message in the session. Finally, redirect back to the showtimes page.
     if (!$movieId || !$hallId || $location === '' || !$validDate || !$validTime || $price < 0) {
         $_SESSION['flash_error'] = 'Please enter valid values for all showtime fields.';
     } elseif (!$validHall) {
@@ -56,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     redirect('/admin/showtimes.php');
 }
 
+// The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date.
 $filterMovieId = max(0, (int) ($_GET['movie_id'] ?? 0));
 $movies = $conn->query('SELECT MovieID, MovieName FROM Movie ORDER BY MovieName')->fetch_all(MYSQLI_ASSOC);
 $rowsStmt = $conn->prepare("
@@ -77,6 +81,7 @@ $pageTitle = 'Showtimes';
 $navActive = 'showtimes';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
+// The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date.
 <div class="card" style="margin-bottom:18px">
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
@@ -127,6 +132,7 @@ require dirname(__DIR__) . '/includes/header.php';
 const showtimeLocationInput = document.querySelector('#showtime-location');
 const showtimeHallInput = document.querySelector('#showtime-hall');
 function updateHallOptions() {
+    // A location change invalidates the previous hall selection before filtering the list.
     const location = showtimeLocationInput.value;
     let hasHalls = false;
     for (const option of showtimeHallInput.options) {
@@ -142,6 +148,7 @@ function updateHallOptions() {
     showtimeHallInput.value = '';
     showtimeHallInput.disabled = !hasHalls;
 }
+// The JavaScript code dynamically filters the hall options based on the selected location. When a location is selected, it enables the hall dropdown and shows only the halls that belong to that location. If no halls are available for the selected location, it displays a message indicating that. Additionally, it updates the minimum start time for the showtime based on whether the selected date is today or a future date.
 showtimeLocationInput.addEventListener('change', updateHallOptions);
 updateHallOptions();
 const showDateInput = document.querySelector('[name="ShowDate"]');
@@ -155,6 +162,7 @@ showDateInput.addEventListener('change', updateStartTimeMinimum);
 updateStartTimeMinimum();
 </script>
 <div class="card">
+    // The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date.
     <form class="filter-bar" method="get">
         <div>
             <label for="showtime-movie-filter">Filter by movie</label>

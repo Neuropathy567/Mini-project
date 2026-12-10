@@ -16,6 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('/admin/promotions.php');
     }
     if ($action === 'generate') {
+        // Use random bytes rather than a predictable timestamp for generated codes.
         $code = strtoupper(substr(bin2hex(random_bytes(4)), 0, 8));
         $name = 'Auto promo ' . $code;
         $from = date('Y-m-d');
@@ -38,8 +39,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $to = (string) ($_POST['ValidTo'] ?? '');
     $status = (string) ($_POST['Status'] ?? 'Active');
     $today = date('Y-m-d');
+    // Parse and round-trip dates to reject malformed dates that PHP might otherwise normalize.
     $fromDate = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
     $toDate = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+    // Validate that all required fields are present and that the dates are valid and in the correct order. Ensure that the discount value is non-negative. If any validation fails, set an error message in the session and redirect back to the promotions page.
     if (!$code || !$name || !$from || !$to || $value < 0) {
         $_SESSION['flash_error'] = 'Please complete all promotion fields.';
     } elseif (!$fromDate || $fromDate->format('Y-m-d') !== $from || !$toDate || $toDate->format('Y-m-d') !== $to) {
@@ -79,6 +82,7 @@ $navActive = 'promos';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="toolbar">
+    // The promotions page allows staff to manage promotion codes, including creating new promotions, editing existing ones, and deleting them. Staff can also auto-generate a promotion code with default settings. The page displays a form for adding or editing promotions, with fields for the promo code, name, discount type and value, validity dates, and status. Below the form is a table listing all existing promotions with options to edit or delete each one.
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <input type="hidden" name="action" value="generate">
@@ -86,6 +90,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <div class="card" style="margin-bottom:18px">
+    // The promotion form allows staff to create or edit a promotion code. It includes fields for the promo code, promotion name, discount type (percent or fixed), discount value, validity dates (from and to), and status (active or inactive). The form uses CSRF protection and pre-fills fields with existing data when editing a promotion. JavaScript is used to ensure that the "Valid To" date is always after the "Valid From" date and that both dates are not in the past.
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <input type="hidden" name="id" value="<?= $edit ? (int) $edit['PromoID'] : 0 ?>">
@@ -129,10 +134,12 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <script>
+// JavaScript to ensure that the "Valid To" date is always after the "Valid From" date and that both dates are not in the past. When the "Valid From" date changes, the minimum allowed "Valid To" date is updated to be at least one day after the selected "Valid From" date or today's date, whichever is later. This prevents staff from creating promotions with invalid date ranges.
 const validFromInput = document.querySelector('[name="ValidFrom"]');
 const validToInput = document.querySelector('[name="ValidTo"]');
 const promotionToday = validFromInput.min;
 function nextDate(value) {
+    // Date inputs use calendar dates; midnight avoids timezone shifts when adding one day.
     const date = new Date(value + 'T00:00:00');
     date.setDate(date.getDate() + 1);
     return [
@@ -149,6 +156,7 @@ validFromInput.addEventListener('change', updateValidToMinimum);
 updateValidToMinimum();
 </script>
 <div class="card">
+    // The promotions table lists all existing promotion codes, including their code, name, discount type and value, validity dates, and status. Each promotion has options to edit or delete it. The table is populated with data from the database and allows staff to manage promotions efficiently.
     <table>
         <thead><tr><th>Code</th><th>Name</th><th>Discount</th><th>Validity</th><th>Status</th><th></th></tr></thead>
         <tbody>

@@ -6,6 +6,7 @@ require_login();
 
 $userId = (int) current_user()['UserID'];
 
+// Handle booking cancellation requests submitted via POST. The cancellation process checks if the order exists, verifies its status, and ensures that past screenings cannot be cancelled. If the cancellation is valid, the order's payment status is updated to 'Cancelled', any seat holds are released, and any earned points are deducted from the user's account. The transaction is committed, and a success message is set in the session. If any errors occur during the process, the transaction is rolled back, and an error message is displayed.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
     csrf_verify();
     $orderId = (int) ($_POST['order_id'] ?? 0);
@@ -29,12 +30,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         $tstmt->bind_param('i', $orderId);
         $tstmt->execute();
         $tickets = $tstmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        // Check every seat in the order before changing its payment status.
         foreach ($tickets as $ticket) {
             $when = strtotime($ticket['ShowDate'] . ' ' . $ticket['StartTime']);
             if ($when !== false && $when < time() && $order['PaymentStatus'] === 'Paid') {
                 throw new RuntimeException('Past screenings cannot be cancelled.');
             }
         }
+        // Update the order's payment status to 'Cancelled' and release any seat holds associated with the order. If the order had earned points, deduct those points from the user's account and update their membership tier accordingly. The transaction is committed, and a success message is set in the session.
         $status = 'Cancelled';
         $upd = $conn->prepare("UPDATE `Order` SET PaymentStatus=? WHERE OrderID=? AND UserID=? AND PaymentStatus IN ('Pending', 'Paid')");
         $upd->bind_param('sii', $status, $orderId, $userId);
@@ -63,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
     redirect('/customer/bookings.php');
 }
 
+// Keep ticket rows for booking history; seat availability is derived from the order's status.
+// LEFT JOINs keep food-only orders visible even though they have no tickets.
 $stmt = $conn->prepare("
     SELECT o.*, GROUP_CONCAT(CONCAT(t.SeatNumber, ' (', t.TicketType, ')') SEPARATOR ', ') AS seats,
            m.MovieName, s.ShowDate, s.StartTime, s.ShowtimeID, h.HallType
@@ -84,6 +89,7 @@ $navActive = 'bookings';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
+    // The bookings page displays a table of the user's past and upcoming bookings, including order ID, movie name, showtime details, hall type, selected seats, payment status, total amount, and available actions. Users can change seats for pending bookings or cancel bookings that are still pending or paid.
     <table>
         <thead>
         <tr><th>Order</th><th>Movie</th><th>Showtime</th><th>Hall type</th><th>Seats</th><th>Status</th><th>Total</th><th>Actions</th></tr>

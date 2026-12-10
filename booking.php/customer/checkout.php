@@ -13,6 +13,7 @@ if (!$booking && !$foodOnly) {
     redirect('/index.php');
 }
 
+// The booking array contains the selected showtime, tickets, and any order being edited. If editing an existing order, the order ID is included to allow reuse of the pending order.
 $showtimeId = $booking ? (int) $booking['showtime_id'] : 0;
 $editingOrderId = (int) ($booking['edit_order'] ?? 0);
 $show = null;
@@ -29,6 +30,7 @@ if ($booking) {
 
 $foodItems = $conn->query('SELECT * FROM Food ORDER BY FoodName')->fetch_all(MYSQLI_ASSOC);
 $ticketSubtotal = 0.0;
+// Ticket and food totals are calculated separately so promo and voucher scopes can be enforced.
 foreach ($booking['tickets'] ?? [] as $t) {
     $ticketSubtotal += (float) $t['price'];
 }
@@ -70,6 +72,7 @@ if ($promoCode !== '') {
         $errors[] = 'Promotion code is invalid or expired.';
     } else {
         $promoIdForCheck = (int) $promo['PromoID'];
+        // Orders retain PromoID after cancellation, so any prior recorded use consumes this code for the account.
         $promoUsageStmt = $conn->prepare('SELECT OrderID FROM `Order` WHERE UserID = ? AND PromoID = ? AND OrderID <> ? LIMIT 1');
         $promoUsageStmt->bind_param('iii', $userId, $promoIdForCheck, $editingOrderId);
         $promoUsageStmt->execute();
@@ -86,6 +89,7 @@ if ($promoCode !== '') {
     }
 }
 
+// Fetch all available vouchers for this user to display in the checkout form. The voucher's discount amount and scope are used to calculate the final order total.
 $voucherStmt = $conn->prepare("
     SELECT r.RedemptionID, rw.RewardName, rw.VoucherAmount, rw.VoucherScope
     FROM Redemption r
@@ -97,6 +101,7 @@ $voucherStmt->bind_param('i', $userId);
 $voucherStmt->execute();
 $availableVouchers = $voucherStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
+// The order subtotal is the sum of ticket and food totals before any discounts. Voucher eligibility is checked against the subtotal of the applicable items (tickets, food, or all).
 $orderSubtotal = $ticketSubtotal + $foodTotal;
 $selectedVoucher = null;
 if ($voucherRedemptionId > 0) {
@@ -110,6 +115,7 @@ if ($voucherRedemptionId > 0) {
     $selectedVoucherStmt->execute();
     $selectedVoucher = $selectedVoucherStmt->get_result()->fetch_assoc();
 
+    // Validate the selected voucher against the order subtotal and its scope. If the voucher is not applicable, an error is added to the errors array.
     if (!$selectedVoucher) {
         $errors[] = 'The selected reward voucher is no longer available.';
     } elseif ($selectedVoucher['VoucherAmount'] === null || (float) $selectedVoucher['VoucherAmount'] <= 0) {
@@ -151,6 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
         $promoUnavailable = false;
         try {
             if ($voucherRedemptionId > 0) {
+                // Lock the redemption before payment and mark it used in the same transaction as the order.
                 $lockVoucherStmt = $conn->prepare("
                     SELECT r.RedemptionID
                     FROM Redemption r
@@ -166,6 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
+            // Serialize this account's payments so two concurrent checkouts cannot reuse one promo code.
             $userLockStmt = $conn->prepare('SELECT UserID FROM User WHERE UserID = ? FOR UPDATE');
             $userLockStmt->bind_param('i', $userId);
             $userLockStmt->execute();
@@ -180,6 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             $zeroPointsUsed = 0;
             $editOrder = $editingOrderId;
 
+            // Check if the promo code has already been used by this account in another order. If so, mark it as unavailable and throw an exception to rollback the transaction.
             if ($promoId > 0) {
                 $promoUseCheck = $conn->prepare('SELECT OrderID FROM `Order` WHERE UserID = ? AND PromoID = ? AND OrderID <> ? LIMIT 1 FOR UPDATE');
                 $promoUseCheck->bind_param('iii', $userId, $promoId, $editOrder);
@@ -190,6 +199,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
+            // Check that all selected seats are still held by this user and not booked by another user. If any seat is no longer held, throw an exception to rollback the transaction.
             if ($booking) {
                 $activeTicketCheck = $conn->prepare("SELECT t.TicketID FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE t.ShowtimeID=? AND t.SeatNumber=? AND t.OrderID<>? AND o.PaymentStatus NOT IN ('Cancelled', 'Refunded') FOR UPDATE");
                 $holdCheck = $conn->prepare('SELECT HoldID FROM SeatHold WHERE ShowtimeID=? AND SeatNumber=? AND UserID=? AND ExpiresAt>=NOW() FOR UPDATE');
@@ -217,6 +227,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             }
 
             if ($editOrder > 0) {
+                // Reuse a pending order only when the customer is completing a seat-change checkout.
                 $del = $conn->prepare('DELETE FROM Ticket WHERE OrderID = ?');
                 $del->bind_param('i', $editOrder);
                 $del->execute();
@@ -233,6 +244,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 $orderId = (int) $conn->insert_id;
             }
 
+            // Mark the selected voucher as used in the same transaction as the order. If the voucher is no longer available, mark it as unavailable and throw an exception to rollback the transaction.
             if ($voucherRedemptionId > 0) {
                 $useVoucherStmt = $conn->prepare("UPDATE Redemption SET Status = 'Used' WHERE RedemptionID = ? AND UserID = ? AND Status = 'Available'");
                 $useVoucherStmt->bind_param('ii', $voucherRedemptionId, $userId);
@@ -243,6 +255,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
+            // Insert tickets for the order if there are any selected seats. Each ticket is associated with the order ID, showtime ID, seat number, ticket type, and ticket price. If any seat is no longer available, an exception is thrown to rollback the transaction.
             if ($booking) {
                 $ticketIns = $conn->prepare('INSERT INTO Ticket (SeatNumber, TicketType, OrderID, ShowtimeID, TicketPrice) VALUES (?, ?, ?, ?, ?)');
                 foreach ($booking['tickets'] as $ticket) {
@@ -251,6 +264,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
+            // Insert food order details for the order if there are any selected food items. Each food order detail is associated with the order ID, food ID, quantity, and subtotal. If any food item is no longer available, an exception is thrown to rollback the transaction.
             $foodIns = $conn->prepare('INSERT INTO FoodOrderDetail (OrderID, FoodID, FoodStock, PointsPaid, SubTotal) VALUES (?, ?, ?, 0, ?)');
             $stockUpd = $conn->prepare('UPDATE Food SET FoodQty = FoodQty - ? WHERE FoodID = ? AND FoodQty >= ?');
             foreach ($foodLines as $line) {
@@ -271,12 +285,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             $pts->execute();
             update_member_tier($conn, $userId);
 
+            // If the order is a booking, clear any seat holds for this user and showtime. This ensures that the seats are no longer held after the order is completed.
             if ($booking) {
                 $clearHold = $conn->prepare('DELETE FROM SeatHold WHERE UserID = ? AND ShowtimeID = ?');
                 $clearHold->bind_param('ii', $userId, $showtimeId);
                 $clearHold->execute();
             }
 
+            // Commit the transaction and clear the session variables for the booking and food cart. Refresh the user session to reflect any changes in points or tier. Set a success message in the session and redirect to the bookings page.
             $conn->commit();
             if ($foodOnly) {
                 unset($_SESSION['food_only_checkout'], $_SESSION['food_cart']);
@@ -308,6 +324,7 @@ $navActive = 'bookings';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
+    // The checkout form displays the selected movie and showtime details, the list of selected tickets with their seat numbers, types, and prices, or the food order details if it's a food-only order. It also shows any errors that occurred during the checkout process. The form allows the user to apply a promo code, select a reward voucher, choose a payment method, and submit the payment.
     <?php if ($booking): ?>
         <h3><?= h($show['MovieName']) ?></h3>
         <p class="muted"><?= h($show['ShowDate']) ?> <?= h(substr((string) $show['StartTime'], 0, 5)) ?> · <?= h($show['HallType']) ?></p>
@@ -335,10 +352,12 @@ require dirname(__DIR__) . '/includes/header.php';
         <h3><?= $foodOnly ? 'Add on' : 'Pre-order food' ?></h3>
         <?php foreach ($foodItems as $food): ?>
             <div class="toolbar">
+                // Each food item in the checkout form displays the food name, type, price, and available stock. Customers can specify the quantity they wish to order, which is limited to the available stock. The quantity input is pre-filled with any previously selected quantities from the session or form submission.
                 <span><?= h($food['FoodName']) ?> (<?= h($food['FoodType']) ?>) · <?= money_rm((float) $food['FoodPrice']) ?> · stock <?= (int) $food['FoodQty'] ?></span>
                 <input style="max-width:90px" type="number" min="0" max="<?= (int) $food['FoodQty'] ?>" name="food_qty[<?= (int) $food['FoodID'] ?>]" value="<?= (int) ($foodQty[$food['FoodID']] ?? 0) ?>">
             </div>
         <?php endforeach; ?>
+        // The reward voucher selection allows customers to choose from their available reward vouchers to apply a discount to their order. If no vouchers are available, a message is displayed indicating that there are no unused reward vouchers.
         <label for="reward-voucher">Reward voucher</label>
         <select id="reward-voucher" name="VoucherRedemptionID">
             <option value="0">No voucher</option>
@@ -358,6 +377,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <option value="<?= h($m) ?>" <?= $paymentMethod === $m ? 'selected' : '' ?>><?= h($m) ?></option>
             <?php endforeach; ?>
         </select>
+        // The order summary displays the subtotal for tickets and food, the total discounts applied from promotions and vouchers, and the final grand total to be paid. Customers can apply discounts or proceed to pay for their order.
         <p>Tickets: <?= money_rm($ticketSubtotal) ?> · Food: <?= money_rm($foodTotal) ?> · Promo: <?= money_rm($discount) ?> · Voucher: <?= money_rm($voucherDiscount) ?></p>
         <h3>Total <?= money_rm($grand) ?></h3>
         <div class="form-actions">

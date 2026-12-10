@@ -39,6 +39,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $item['ExpiryDate'] = (string) ($_POST['ExpiryDate'] ?? '');
     $item['FoodCode'] = trim((string) ($_POST['FoodCode'] ?? ''));
 
+    // Validate the form inputs to ensure that required fields are filled and have valid values. 
+    // Check for empty food name, valid category selection, non-negative stock quantity and price, and a valid expiry date if provided. 
+    // If any validation fails, add an error message to the $errors array.
     if ($item['FoodName'] === '') {
         $errors['FoodName'] = 'Food name cannot be empty.';
     }
@@ -52,6 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $errors['FoodPrice'] = 'Price cannot be empty or negative.';
     }
     if ($item['ExpiryDate'] !== '') {
+        // Expiry is optional, but a supplied date must be a real calendar date and not in the past.
         $expiryDate = DateTimeImmutable::createFromFormat('!Y-m-d', $item['ExpiryDate']);
         if (!$expiryDate || $expiryDate->format('Y-m-d') !== $item['ExpiryDate']) {
             $errors['ExpiryDate'] = 'Enter a valid expiry date.';
@@ -64,6 +68,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $qty = (int) $item['FoodQty'];
         $price = (float) $item['FoodPrice'];
         $points = (int) $item['PointsRequired'];
+        // Store an empty expiry as SQL NULL so items without a tracked expiry remain valid.
         $expiry = $item['ExpiryDate'] !== '' ? $item['ExpiryDate'] : null;
         if ($id > 0) {
             $stmt = $conn->prepare('UPDATE Food SET FoodCode=?, FoodName=?, FoodType=?, FoodQty=?, FoodPrice=?, PointsRequired=?, ExpiryDate=? WHERE FoodID=?');
@@ -76,6 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $newId = (int) $conn->insert_id;
             if ($item['FoodCode'] === '') {
+                // Generate a readable code from the database ID only when staff leaves it blank.
                 $code = 'F' . str_pad((string) (100 + $newId), 3, '0', STR_PAD_LEFT);
                 $upd = $conn->prepare('UPDATE Food SET FoodCode=? WHERE FoodID=?');
                 $upd->bind_param('si', $code, $newId);
@@ -95,6 +101,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="form-grid">
+            // The food form allows staff to add or edit a food item in the system. It includes fields for the food name, category, quantity, price, points required, expiry date, and an optional food code. The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing food item or adds a new one to the database.
             <div>
                 <label>Food Name</label>
                 <input type="text" name="FoodName" value="<?= h((string) $item['FoodName']) ?>" placeholder="Enter food name">

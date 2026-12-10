@@ -10,6 +10,7 @@ if (is_logged_in()) {
 $errors = [];
 $email = '';
 
+// The login form does not require the user to be logged in, so no auth check is performed here.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $email = trim((string) ($_POST['email'] ?? ''));
@@ -27,6 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->bind_param('s', $email);
         $stmt->execute();
         $user = $stmt->get_result()->fetch_assoc();
+        // Verify the stored password hash rather than comparing plaintext credentials.
         if ($user && password_verify($password, $user['UserPassword'])) {
             login_user($user);
             redirect((int) $user['UserRole'] === 0 ? '/admin/movies.php' : '/index.php');
@@ -38,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Login';
 $navActive = 'home';
 require __DIR__ . '/includes/header.php';
+// The login form does not require the user to be logged in, so no auth check is performed here.
 ?>
 <div class="card auth-card">
     <h2>Welcome back</h2>

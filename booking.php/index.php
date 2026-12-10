@@ -7,6 +7,7 @@ if (is_staff()) {
     redirect('/admin/movies.php');
 }
 
+// Only paid tickets count toward popularity; the left joins preserve movies with no sales.
 $trending = $conn->query("
     SELECT m.MovieID, m.MovieName, COUNT(o.OrderID) AS tickets
     FROM Movie m
@@ -18,6 +19,7 @@ $trending = $conn->query("
     LIMIT 10
 ")->fetch_all(MYSQLI_ASSOC);
 
+// Load the full catalog separately so ranking counts do not duplicate movie cards.
 $movies = $conn->query("SELECT * FROM Movie ORDER BY Status DESC, MovieName")->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Now Showing';
@@ -35,6 +37,7 @@ require __DIR__ . '/includes/header.php';
     <?php endforeach; ?>
 </div>
 
+// The rest of the page shows all movies, including those not currently showing, so customers can see upcoming releases and book tickets in advance.
 <div class="movie-grid">
     <?php foreach ($movies as $movie): ?>
         <article class="movie-card">
