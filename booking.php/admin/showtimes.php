@@ -16,29 +16,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $movieId = (int) ($_POST['MovieID'] ?? 0);
     $hallId = (int) ($_POST['HallID'] ?? 0);
+    $location = trim((string) ($_POST['Location'] ?? ''));
     $date = (string) ($_POST['ShowDate'] ?? '');
     $time = (string) ($_POST['StartTime'] ?? '');
     $price = (float) ($_POST['BasePrice'] ?? 0);
-    if ($movieId && $hallId && $date && $time && $price >= 0) {
+    $today = date('Y-m-d');
+    $dateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+    $normalizedTime = preg_match('/^\d{2}:\d{2}(?::\d{2})?$/', $time)
+        ? (strlen($time) === 5 ? $time . ':00' : $time)
+        : '';
+    $dateTimeInput = $date . ' ' . $normalizedTime;
+    $timeValue = $normalizedTime !== ''
+        ? DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $dateTimeInput)
+        : false;
+    $validDate = $dateValue && $dateValue->format('Y-m-d') === $date;
+    $validTime = $timeValue && $timeValue->format('Y-m-d H:i:s') === $dateTimeInput;
+    $validHall = false;
+    if ($hallId > 0 && $location !== '') {
+        $hallLocationStmt = $conn->prepare('SELECT c.Location FROM Hall h JOIN Cinema c ON c.CinemaID = h.CinemaID WHERE h.HallID = ?');
+        $hallLocationStmt->bind_param('i', $hallId);
+        $hallLocationStmt->execute();
+        $hallLocation = $hallLocationStmt->get_result()->fetch_assoc();
+        $validHall = $hallLocation && (string) $hallLocation['Location'] === $location;
+    }
+    if (!$movieId || !$hallId || $location === '' || !$validDate || !$validTime || $price < 0) {
+        $_SESSION['flash_error'] = 'Please enter valid values for all showtime fields.';
+    } elseif (!$validHall) {
+        $_SESSION['flash_error'] = 'Selected hall does not belong to the selected location.';
+    } elseif ($date < $today) {
+        $_SESSION['flash_error'] = 'Showtime date cannot be in the past.';
+    } elseif ($timeValue <= new DateTimeImmutable()) {
+        $_SESSION['flash_error'] = 'Showtime must be in the future.';
+    } else {
         $stmt = $conn->prepare('INSERT INTO Showtime (MovieID, HallID, ShowDate, StartTime, BasePrice) VALUES (?, ?, ?, ?, ?)');
         $stmt->bind_param('iissd', $movieId, $hallId, $date, $time, $price);
         $stmt->execute();
         $_SESSION['flash_success'] = 'Showtime added.';
-    } else {
-        $_SESSION['flash_error'] = 'All showtime fields are required.';
     }
     redirect('/admin/showtimes.php');
 }
 
-$rows = $conn->query("
-    SELECT s.*, m.MovieName, h.HallType
+$filterMovieId = max(0, (int) ($_GET['movie_id'] ?? 0));
+$movies = $conn->query('SELECT MovieID, MovieName FROM Movie ORDER BY MovieName')->fetch_all(MYSQLI_ASSOC);
+$rowsStmt = $conn->prepare("
+    SELECT s.*, m.MovieName, h.HallType, c.Location
     FROM Showtime s
     JOIN Movie m ON m.MovieID = s.MovieID
     JOIN Hall h ON h.HallID = s.HallID
+    JOIN Cinema c ON c.CinemaID = h.CinemaID
+    WHERE (? = 0 OR s.MovieID = ?)
     ORDER BY s.ShowDate, s.StartTime
-")->fetch_all(MYSQLI_ASSOC);
-$movies = $conn->query('SELECT MovieID, MovieName FROM Movie ORDER BY MovieName')->fetch_all(MYSQLI_ASSOC);
-$halls = $conn->query('SELECT HallID, HallType FROM Hall')->fetch_all(MYSQLI_ASSOC);
+");
+$rowsStmt->bind_param('ii', $filterMovieId, $filterMovieId);
+$rowsStmt->execute();
+$rows = $rowsStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$locations = $conn->query('SELECT DISTINCT Location FROM Cinema ORDER BY Location')->fetch_all(MYSQLI_ASSOC);
+$halls = $conn->query('SELECT h.HallID, h.HallType, c.Location FROM Hall h JOIN Cinema c ON c.CinemaID = h.CinemaID ORDER BY c.Location, h.HallType')->fetch_all(MYSQLI_ASSOC);
 
 $pageTitle = 'Showtimes';
 $navActive = 'showtimes';
@@ -56,16 +89,26 @@ require dirname(__DIR__) . '/includes/header.php';
             </select>
         </div>
         <div>
+            <label>Location</label>
+            <select name="Location" id="showtime-location" required>
+                <option value="">Select a location</option>
+                <?php foreach ($locations as $locationRow): ?>
+                    <option value="<?= h($locationRow['Location']) ?>"><?= h($locationRow['Location']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
             <label>Hall</label>
-            <select name="HallID">
+            <select name="HallID" id="showtime-hall" required disabled>
+                <option value="">Select a location first</option>
                 <?php foreach ($halls as $hrow): ?>
-                    <option value="<?= (int) $hrow['HallID'] ?>"><?= h($hrow['HallType']) ?></option>
+                    <option value="<?= (int) $hrow['HallID'] ?>" data-location="<?= h($hrow['Location']) ?>" disabled hidden><?= h($hrow['HallType']) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
         <div>
             <label>Date</label>
-            <input type="date" name="ShowDate" required>
+            <input type="date" name="ShowDate" min="<?= h(date('Y-m-d')) ?>" required>
         </div>
         <div>
             <label>Start time</label>
@@ -80,27 +123,77 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
     </form>
 </div>
+<script>
+const showtimeLocationInput = document.querySelector('#showtime-location');
+const showtimeHallInput = document.querySelector('#showtime-hall');
+function updateHallOptions() {
+    const location = showtimeLocationInput.value;
+    let hasHalls = false;
+    for (const option of showtimeHallInput.options) {
+        if (!option.value) continue;
+        const matchesLocation = location !== '' && option.dataset.location === location;
+        option.hidden = !matchesLocation;
+        option.disabled = !matchesLocation;
+        hasHalls = hasHalls || matchesLocation;
+    }
+    showtimeHallInput.options[0].textContent = location
+        ? (hasHalls ? 'Select a hall type' : 'No halls available at this location')
+        : 'Select a location first';
+    showtimeHallInput.value = '';
+    showtimeHallInput.disabled = !hasHalls;
+}
+showtimeLocationInput.addEventListener('change', updateHallOptions);
+updateHallOptions();
+const showDateInput = document.querySelector('[name="ShowDate"]');
+const showTimeInput = document.querySelector('[name="StartTime"]');
+const showtimeToday = showDateInput.min;
+const currentTime = <?= json_encode(date('H:i')) ?>;
+function updateStartTimeMinimum() {
+    showTimeInput.min = showDateInput.value === showtimeToday ? currentTime : '';
+}
+showDateInput.addEventListener('change', updateStartTimeMinimum);
+updateStartTimeMinimum();
+</script>
 <div class="card">
+    <form class="filter-bar" method="get">
+        <div>
+            <label for="showtime-movie-filter">Filter by movie</label>
+            <select id="showtime-movie-filter" name="movie_id">
+                <option value="0">All movies</option>
+                <?php foreach ($movies as $movie): ?>
+                    <option value="<?= (int) $movie['MovieID'] ?>" <?= $filterMovieId === (int) $movie['MovieID'] ? 'selected' : '' ?>><?= h($movie['MovieName']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div></div>
+        <div></div>
+        <button class="btn btn-primary" type="submit">Filter</button>
+    </form>
     <table>
-        <thead><tr><th>Movie</th><th>Hall</th><th>Date</th><th>Time</th><th>Price</th><th></th></tr></thead>
+        <thead><tr><th>Movie</th><th>Location</th><th>Hall</th><th>Date</th><th>Time</th><th>Price</th><th></th></tr></thead>
         <tbody>
-        <?php foreach ($rows as $row): ?>
-            <tr>
-                <td><?= h($row['MovieName']) ?></td>
-                <td><?= h($row['HallType']) ?></td>
-                <td><?= h($row['ShowDate']) ?></td>
-                <td><?= h(substr((string) $row['StartTime'], 0, 5)) ?></td>
-                <td><?= money_rm((float) $row['BasePrice']) ?></td>
-                <td>
-                    <form method="post" onsubmit="return confirm('Delete showtime?');">
-                        <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
-                        <input type="hidden" name="action" value="delete">
-                        <input type="hidden" name="id" value="<?= (int) $row['ShowtimeID'] ?>">
-                        <button class="btn btn-danger" type="submit">Delete</button>
-                    </form>
-                </td>
-            </tr>
-        <?php endforeach; ?>
+        <?php if (!$rows): ?>
+            <tr><td colspan="7" class="muted">No showtimes found for this movie.</td></tr>
+        <?php else: ?>
+            <?php foreach ($rows as $row): ?>
+                <tr>
+                    <td><?= h($row['MovieName']) ?></td>
+                    <td><?= h($row['Location']) ?></td>
+                    <td><?= h($row['HallType']) ?></td>
+                    <td><?= h($row['ShowDate']) ?></td>
+                    <td><?= h(substr((string) $row['StartTime'], 0, 5)) ?></td>
+                    <td><?= money_rm((float) $row['BasePrice']) ?></td>
+                    <td>
+                        <form method="post" onsubmit="return confirm('Delete showtime?');">
+                            <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+                            <input type="hidden" name="action" value="delete">
+                            <input type="hidden" name="id" value="<?= (int) $row['ShowtimeID'] ?>">
+                            <button class="btn btn-danger" type="submit">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+            <?php endforeach; ?>
+        <?php endif; ?>
         </tbody>
     </table>
 </div>

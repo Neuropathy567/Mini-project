@@ -8,7 +8,7 @@ if (is_staff()) {
 }
 
 $trending = $conn->query("
-    SELECT m.MovieID, m.MovieName, COUNT(t.TicketID) AS tickets
+    SELECT m.MovieID, m.MovieName, COUNT(o.OrderID) AS tickets
     FROM Movie m
     LEFT JOIN Showtime s ON s.MovieID = m.MovieID
     LEFT JOIN Ticket t ON t.ShowtimeID = s.ShowtimeID
@@ -38,8 +38,15 @@ require __DIR__ . '/includes/header.php';
 <div class="movie-grid">
     <?php foreach ($movies as $movie): ?>
         <article class="movie-card">
-            <div class="poster"><?= h($movie['MovieName']) ?></div>
+            <?php if (!empty($movie['PosterUrl'])): ?>
+                <img class="poster" src="<?= h((string) $movie['PosterUrl']) ?>" alt="<?= h($movie['MovieName']) ?> poster">
+            <?php else: ?>
+                <div class="poster poster-placeholder"><?= h($movie['MovieName']) ?></div>
+            <?php endif; ?>
             <div class="body">
+                <?php if (!empty($movie['PosterUrl'])): ?>
+                    <h3 class="movie-card-title"><?= h($movie['MovieName']) ?></h3>
+                <?php endif; ?>
                 <span class="badge <?= $movie['Status'] === 'Now Showing' ? 'badge-now' : 'badge-soon' ?>"><?= h($movie['Status']) ?></span>
                 <p class="muted"><?= h($movie['MovieType']) ?> · <?= (int) $movie['MovieDuration'] ?> min · <?= h($movie['MovieLanguage']) ?></p>
                 <p><?= h(mb_strimwidth($movie['Description'], 0, 90, '…')) ?></p>

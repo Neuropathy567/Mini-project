@@ -25,7 +25,7 @@ $userId = (int) current_user()['UserID'];
 $conn->query("DELETE FROM SeatHold WHERE ExpiresAt < NOW()");
 
 $taken = [];
-$tstmt = $conn->prepare('SELECT SeatNumber FROM Ticket WHERE ShowtimeID = ?');
+$tstmt = $conn->prepare("SELECT t.SeatNumber FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE t.ShowtimeID = ? AND o.PaymentStatus NOT IN ('Cancelled', 'Refunded')");
 $tstmt->bind_param('i', $showtimeId);
 $tstmt->execute();
 foreach ($tstmt->get_result() as $row) {
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $clear->bind_param('ii', $userId, $showtimeId);
             $clear->execute();
 
-            $check = $conn->prepare('SELECT TicketID FROM Ticket WHERE ShowtimeID = ? AND SeatNumber = ?');
+            $check = $conn->prepare("SELECT t.TicketID FROM Ticket t JOIN `Order` o ON o.OrderID = t.OrderID WHERE t.ShowtimeID = ? AND t.SeatNumber = ? AND o.PaymentStatus NOT IN ('Cancelled', 'Refunded') FOR UPDATE");
             $hold = $conn->prepare('INSERT INTO SeatHold (ShowtimeID, SeatNumber, UserID, ExpiresAt) VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 5 MINUTE))');
             foreach ($tickets as $ticket) {
                 if (in_array($ticket['seat'], $currentSeats, true)) {
@@ -98,8 +98,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $hold->bind_param('isi', $showtimeId, $ticket['seat'], $userId);
                 $hold->execute();
+                $check->bind_param('is', $showtimeId, $ticket['seat']);
+                $check->execute();
+                if ($check->get_result()->fetch_assoc()) {
+                    throw new RuntimeException('Seat ' . $ticket['seat'] . ' is already booked.');
+                }
             }
             $conn->commit();
+            unset($_SESSION['food_only_checkout']);
             $_SESSION['booking'] = [
                 'showtime_id' => $showtimeId,
                 'tickets' => $tickets,

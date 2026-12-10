@@ -37,7 +37,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $from = (string) ($_POST['ValidFrom'] ?? '');
     $to = (string) ($_POST['ValidTo'] ?? '');
     $status = (string) ($_POST['Status'] ?? 'Active');
-    if ($code && $name && $from && $to && $value >= 0) {
+    $today = date('Y-m-d');
+    $fromDate = DateTimeImmutable::createFromFormat('!Y-m-d', $from);
+    $toDate = DateTimeImmutable::createFromFormat('!Y-m-d', $to);
+    if (!$code || !$name || !$from || !$to || $value < 0) {
+        $_SESSION['flash_error'] = 'Please complete all promotion fields.';
+    } elseif (!$fromDate || $fromDate->format('Y-m-d') !== $from || !$toDate || $toDate->format('Y-m-d') !== $to) {
+        $_SESSION['flash_error'] = 'Enter valid promotion dates.';
+    } elseif ($from < $today || $to < $today) {
+        $_SESSION['flash_error'] = 'Promotion dates cannot be in the past.';
+    } elseif ($to <= $from) {
+        $_SESSION['flash_error'] = 'Valid to date must be after valid from date.';
+    } else {
         if ($id > 0) {
             $stmt = $conn->prepare('UPDATE Promotion SET PromoCode=?, PromoName=?, DiscountType=?, DiscountValue=?, ValidFrom=?, ValidTo=?, Status=? WHERE PromoID=?');
             $stmt->bind_param('sssdsssi', $code, $name, $type, $value, $from, $to, $status, $id);
@@ -49,8 +60,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $_SESSION['flash_success'] = 'Promotion created.';
         }
-    } else {
-        $_SESSION['flash_error'] = 'Please complete all promotion fields.';
     }
     redirect('/admin/promotions.php');
 }
@@ -101,11 +110,11 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
         <div>
             <label>Valid from</label>
-            <input type="date" name="ValidFrom" value="<?= h($edit['ValidFrom'] ?? '') ?>">
+            <input type="date" name="ValidFrom" min="<?= h(date('Y-m-d')) ?>" value="<?= h($edit['ValidFrom'] ?? '') ?>">
         </div>
         <div>
             <label>Valid to</label>
-            <input type="date" name="ValidTo" value="<?= h($edit['ValidTo'] ?? '') ?>">
+            <input type="date" name="ValidTo" min="<?= h(date('Y-m-d')) ?>" value="<?= h($edit['ValidTo'] ?? '') ?>">
         </div>
         <div>
             <label>Status</label>
@@ -119,6 +128,26 @@ require dirname(__DIR__) . '/includes/header.php';
         </div>
     </form>
 </div>
+<script>
+const validFromInput = document.querySelector('[name="ValidFrom"]');
+const validToInput = document.querySelector('[name="ValidTo"]');
+const promotionToday = validFromInput.min;
+function nextDate(value) {
+    const date = new Date(value + 'T00:00:00');
+    date.setDate(date.getDate() + 1);
+    return [
+        date.getFullYear(),
+        String(date.getMonth() + 1).padStart(2, '0'),
+        String(date.getDate()).padStart(2, '0')
+    ].join('-');
+}
+function updateValidToMinimum() {
+    const afterValidFrom = validFromInput.value ? nextDate(validFromInput.value) : promotionToday;
+    validToInput.min = afterValidFrom > promotionToday ? afterValidFrom : promotionToday;
+}
+validFromInput.addEventListener('change', updateValidToMinimum);
+updateValidToMinimum();
+</script>
 <div class="card">
     <table>
         <thead><tr><th>Code</th><th>Name</th><th>Discount</th><th>Validity</th><th>Status</th><th></th></tr></thead>

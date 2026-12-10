@@ -5,6 +5,7 @@ require_once __DIR__ . '/auth.php';
 $pageTitle = $pageTitle ?? 'Cinema Ticket Booking';
 $navActive = $navActive ?? '';
 $user = current_user();
+$styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -12,7 +13,7 @@ $user = current_user();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= h($pageTitle) ?> | Movie Ticket Management System</title>
-    <link rel="stylesheet" href="<?= h(APP_BASE) ?>/assets/css/style.css">
+    <link rel="stylesheet" href="<?= h(APP_BASE) ?>/assets/css/style.css?v=<?= $styleVersion ?>">
 </head>
 <body>
 <div class="app-shell">
@@ -26,6 +27,7 @@ $user = current_user();
                 <a class="<?= $navActive === 'movies' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/movies.php">Movies</a>
                 <a class="<?= $navActive === 'showtimes' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/showtimes.php">Showtimes</a>
                 <a class="<?= $navActive === 'members' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/customers.php">Member</a>
+                <a class="<?= $navActive === 'rewards' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/rewards.php">Rewards</a>
                 <a class="<?= $navActive === 'food' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/food.php">Food</a>
                 <a class="<?= $navActive === 'promos' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/promotions.php">Promotions</a>
                 <a class="<?= $navActive === 'payments' ? 'active' : '' ?>" href="<?= h(APP_BASE) ?>/admin/payments.php">Payments</a>

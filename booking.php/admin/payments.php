@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $id = (int) ($_POST['order_id'] ?? 0);
     $status = (string) ($_POST['PaymentStatus'] ?? 'Paid');
     if (in_array($status, ['Pending', 'Paid', 'Refunded'], true)) {
-        $stmt = $conn->prepare('UPDATE `Order` SET PaymentStatus=? WHERE OrderID=?');
+        $stmt = $conn->prepare('UPDATE `Order` SET PaymentStatus=? WHERE OrderID=? AND PaymentStatus <> "Cancelled"');
         $stmt->bind_param('si', $status, $id);
         $stmt->execute();
         $_SESSION['flash_success'] = 'Payment record updated.';
@@ -45,15 +45,17 @@ require dirname(__DIR__) . '/includes/header.php';
                 <td><?= money_rm((float) $o['TotalAmount']) ?></td>
                 <td><?= h($o['OrderDateTime']) ?></td>
                 <td>
+                    <?php $statusOptions = ['Pending', 'Paid', 'Refunded']; ?>
+                    <?php if ($o['PaymentStatus'] === 'Cancelled'): $statusOptions[] = 'Cancelled'; endif; ?>
                     <form method="post">
                         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
                         <input type="hidden" name="order_id" value="<?= (int) $o['OrderID'] ?>">
-                        <select name="PaymentStatus">
-                            <?php foreach (['Pending', 'Paid', 'Refunded'] as $st): ?>
+                        <select name="PaymentStatus" <?= $o['PaymentStatus'] === 'Cancelled' ? 'disabled' : '' ?>>
+                            <?php foreach ($statusOptions as $st): ?>
                                 <option value="<?= $st ?>" <?= $o['PaymentStatus'] === $st ? 'selected' : '' ?>><?= $st ?></option>
                             <?php endforeach; ?>
                         </select>
-                        <button class="btn btn-primary" type="submit">Update</button>
+                        <button class="btn btn-primary" type="submit" <?= $o['PaymentStatus'] === 'Cancelled' ? 'disabled' : '' ?>>Update</button>
                     </form>
                 </td>
             </tr>

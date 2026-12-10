@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="embers" x2="0" y2="1">
+      <stop stop-color="#130d20"/>
+      <stop offset=".55" stop-color="#55202c"/>
+      <stop offset="1" stop-color="#e45b2e"/>
+    </linearGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff0a0"/>
+      <stop offset="1" stop-color="#a86625"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#embers)"/>
+  <circle cx="300" cy="382" r="173" fill="#ff9a42" opacity=".12"/>
+  <path d="M0 614 91 498l69 61 108-223 96 233 83-116 153 153v294H0Z" fill="#21131d"/>
+  <path d="M0 686q99-74 176-8t146-1q79-68 139-8t139-20v251H0Z" fill="#120f19"/>
+  <path d="m173 460 30-133 91 91 45-154 57 155 85-92 14 133-76-39-80 71-82-70Z" fill="url(#gold)" stroke="#ffe8a0" stroke-width="7"/>
+  <path d="M188 470q112 64 236 0l-20 45q-98 59-197 0Z" fill="#bb762b" stroke="#ffe8a0" stroke-width="5"/>
+  <circle cx="300" cy="418" r="23" fill="#8d1832" stroke="#ffd76e" stroke-width="5"/>
+  <g fill="#ffd57a">
+    <circle cx="230" cy="439" r="8"/><circle cx="370" cy="439" r="8"/>
+    <circle cx="209" cy="370" r="7"/><circle cx="392" cy="371" r="7"/>
+  </g>
+  <path d="M135 607 217 570m246 37-81-38M100 550l54-20m292 24 56-20" stroke="#ffad4c" stroke-width="4" opacity=".7"/>
+  <text x="56" y="101" fill="#f7c97e" font-family="Georgia,serif" font-size="17" letter-spacing="7">THE KINGDOM WILL RISE</text>
+  <text x="53" y="754" fill="#fff0cf" font-family="Georgia,serif" font-size="59" font-weight="bold">CROWN</text>
+  <text x="53" y="819" fill="#f3a356" font-family="Georgia,serif" font-size="59" font-weight="bold">OF ASH</text>
+  <text x="57" y="858" fill="#eac9a5" font-family="Arial,sans-serif" font-size="14" letter-spacing="5">A KINGDOM FORGED IN FIRE</text>
+  <rect x="22" y="22" width="556" height="856" fill="none" stroke="#ffd88b" stroke-opacity=".48"/>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="curtain" x2="1" y2="1">
+      <stop stop-color="#5a102c"/>
+      <stop offset=".5" stop-color="#c53932"/>
+      <stop offset="1" stop-color="#36122c"/>
+    </linearGradient>
+    <radialGradient id="spot">
+      <stop stop-color="#fff7c8" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#ffd251" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="900" fill="#201027"/>
+  <path d="M0 0h600v638q-55-39-105 0-53-40-105 0-55-42-105 0-55-42-105 0Q50 598 0 638Z" fill="url(#curtain)"/>
+  <ellipse cx="300" cy="410" rx="245" ry="265" fill="url(#spot)"/>
+  <path d="M55 0v620m75-620v600m340-600v600m75-600v620" stroke="#f08c56" stroke-opacity=".24" stroke-width="13"/>
+  <path d="M0 633h600v267H0Z" fill="#130f19"/>
+  <path d="M80 632h440v42H80z" fill="#8f2634"/>
+  <circle cx="301" cy="395" r="103" fill="#f6c85c"/>
+  <path d="M256 372q15-24 30 0m31 0q15-24 30 0" fill="none" stroke="#3b1b2b" stroke-width="10" stroke-linecap="round"/>
+  <path d="M258 421q43 47 86 0" fill="none" stroke="#3b1b2b" stroke-width="12" stroke-linecap="round"/>
+  <path d="M189 236 300 181l111 55-111 55z" fill="#fff1ba" opacity=".65"/>
+  <path d="M105 721h390" stroke="#f6c85c" stroke-width="2"/>
+  <text x="55" y="102" fill="#ffe8b0" font-family="Arial,sans-serif" font-size="18" letter-spacing="8">THE SHOW MUST GO WRONG</text>
+  <text x="53" y="762" fill="#fff5db" font-family="Arial,sans-serif" font-size="68" font-weight="900" letter-spacing="2">LAUGH</text>
+  <text x="53" y="830" fill="#ffcf57" font-family="Arial,sans-serif" font-size="68" font-weight="900" letter-spacing="2">TRACK</text>
+  <text x="56" y="862" fill="#f5c2a8" font-family="Arial,sans-serif" font-size="14" letter-spacing="5">ONE NIGHT. ZERO RETAKES.</text>
+  <rect x="22" y="22" width="556" height="856" fill="none" stroke="#ffda88" stroke-opacity=".55"/>
+</svg>

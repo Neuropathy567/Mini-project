@@ -78,7 +78,9 @@ require dirname(__DIR__) . '/includes/header.php';
         <tbody>
         <?php foreach ($movies as $movie): ?>
             <tr>
-                <td><?= h($movie['MovieName']) ?></td>
+                <td>
+                    <?= h($movie['MovieName']) ?>
+                </td>
                 <td><?= h($movie['MovieType']) ?></td>
                 <td><?= (int) $movie['MovieDuration'] ?> min</td>
                 <td><?= h($movie['MovieLanguage']) ?></td>

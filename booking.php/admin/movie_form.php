@@ -15,6 +15,7 @@ $movie = [
     'Rating' => 'PG13',
     'ReleaseDate' => '',
     'Description' => '',
+    'PosterUrl' => '',
     'Status' => 'Now Showing',
 ];
 if ($id > 0) {
@@ -30,6 +31,7 @@ if ($id > 0) {
 }
 
 $errors = [];
+$today = date('Y-m-d');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $movie['MovieName'] = trim((string) ($_POST['MovieName'] ?? ''));
@@ -39,7 +41,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $movie['Rating'] = (string) ($_POST['Rating'] ?? 'PG13');
     $movie['ReleaseDate'] = (string) ($_POST['ReleaseDate'] ?? '');
     $movie['Description'] = trim((string) ($_POST['Description'] ?? ''));
+    $posterUrl = trim((string) ($_POST['PosterUrl'] ?? ''));
     $movie['Status'] = (string) ($_POST['Status'] ?? 'Now Showing');
+
+    if (isset($_FILES['PosterFile']) && ($_FILES['PosterFile']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $upload = $_FILES['PosterFile'];
+        $allowedTypes = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/gif' => 'gif',
+            'image/webp' => 'webp',
+        ];
+        $mimeType = (string) ($upload['type'] ?? '');
+        if (isset($upload['tmp_name']) && is_uploaded_file($upload['tmp_name']) && class_exists('finfo')) {
+            $fileInfo = new finfo(FILEINFO_MIME_TYPE);
+            $detectedType = $fileInfo->file($upload['tmp_name']);
+            if (is_string($detectedType) && $detectedType !== '') {
+                $mimeType = $detectedType;
+            }
+        }
+        if (($upload['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            $errors['PosterFile'] = 'Poster upload failed.';
+        } elseif (!isset($allowedTypes[$mimeType])) {
+            $errors['PosterFile'] = 'Poster must be a JPG, PNG, GIF, or WebP image.';
+        } elseif ((int) $upload['size'] > 5 * 1024 * 1024) {
+            $errors['PosterFile'] = 'Poster image must be 5 MB or smaller.';
+        } else {
+            $uploadDir = dirname(__DIR__) . '/assets/uploads/posters';
+            if (!is_dir($uploadDir) && !mkdir($uploadDir, 0777, true) && !is_dir($uploadDir)) {
+                $errors['PosterFile'] = 'Could not create the poster upload folder.';
+            } else {
+                $extension = $allowedTypes[$mimeType];
+                $filename = 'poster_' . ($id > 0 ? $id . '_' : '') . bin2hex(random_bytes(8)) . '.' . $extension;
+                $target = $uploadDir . '/' . $filename;
+                if (!move_uploaded_file($upload['tmp_name'], $target)) {
+                    $errors['PosterFile'] = 'Could not save the poster image.';
+                } else {
+                    $posterUrl = APP_BASE . '/assets/uploads/posters/' . $filename;
+                }
+            }
+        }
+    }
+
+    if ($posterUrl !== '' && !filter_var($posterUrl, FILTER_VALIDATE_URL) && str_starts_with($posterUrl, '/') !== true) {
+        $errors['PosterUrl'] = 'Enter a valid poster URL or keep this field empty.';
+    }
+    $movie['PosterUrl'] = $posterUrl;
 
     if ($movie['MovieName'] === '') {
         $errors['MovieName'] = 'Movie title cannot be empty.';
@@ -58,18 +105,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($movie['Description'] === '') {
         $errors['Description'] = 'Description cannot be empty.';
     }
+    if ($movie['ReleaseDate'] !== '') {
+        $releaseDate = DateTimeImmutable::createFromFormat('!Y-m-d', $movie['ReleaseDate']);
+        if (!$releaseDate || $releaseDate->format('Y-m-d') !== $movie['ReleaseDate']) {
+            $errors['ReleaseDate'] = 'Enter a valid release date.';
+        } elseif ($movie['ReleaseDate'] < $today) {
+            $errors['ReleaseDate'] = 'Release date cannot be in the past.';
+        }
+    }
 
     if (!$errors) {
         $duration = (int) $movie['MovieDuration'];
         $release = $movie['ReleaseDate'] !== '' ? $movie['ReleaseDate'] : null;
         if ($id > 0) {
-            $stmt = $conn->prepare('UPDATE Movie SET MovieName=?, MovieType=?, MovieDuration=?, MovieLanguage=?, Rating=?, ReleaseDate=?, Description=?, Status=? WHERE MovieID=?');
-            $stmt->bind_param('ssisssssi', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['Status'], $id);
+            $stmt = $conn->prepare('UPDATE Movie SET MovieName=?, MovieType=?, MovieDuration=?, MovieLanguage=?, Rating=?, ReleaseDate=?, Description=?, PosterUrl=?, Status=? WHERE MovieID=?');
+            $stmt->bind_param('ssissssssi', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $movie['Status'], $id);
             $stmt->execute();
             $_SESSION['flash_success'] = 'Movie updated.';
         } else {
-            $stmt = $conn->prepare('INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
-            $stmt->bind_param('ssisssss', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['Status']);
+            $stmt = $conn->prepare('INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, PosterUrl, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('ssissssss', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $movie['Status']);
             $stmt->execute();
             $_SESSION['flash_success'] = 'Movie added.';
         }
@@ -82,7 +137,7 @@ $navActive = 'movies';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
-    <form method="post" novalidate>
+    <form method="post" enctype="multipart/form-data" novalidate>
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="form-grid">
             <div>
@@ -118,8 +173,9 @@ require dirname(__DIR__) . '/includes/header.php';
             <div>
                 <label>Release Date</label>
                 <div class="date-wrap">
-                    <input type="date" name="ReleaseDate" value="<?= h((string) $movie['ReleaseDate']) ?>" placeholder="Select release date">
+                    <input type="date" name="ReleaseDate" min="<?= h($today) ?>" value="<?= h((string) $movie['ReleaseDate']) ?>" placeholder="Select release date">
                 </div>
+                <?php if (isset($errors['ReleaseDate'])): ?><div class="field-error"><?= h($errors['ReleaseDate']) ?></div><?php endif; ?>
             </div>
             <div>
                 <label>Rating</label>
@@ -135,6 +191,20 @@ require dirname(__DIR__) . '/includes/header.php';
                     <option value="Now Showing" <?= $movie['Status'] === 'Now Showing' ? 'selected' : '' ?>>Now Showing</option>
                     <option value="Coming Soon" <?= $movie['Status'] === 'Coming Soon' ? 'selected' : '' ?>>Coming Soon</option>
                 </select>
+            </div>
+            <div style="grid-column:1/-1">
+                <label>Poster Image</label>
+                <?php if (!empty($movie['PosterUrl'])): ?>
+                    <img src="<?= h((string) $movie['PosterUrl']) ?>" alt="<?= h((string) $movie['MovieName']) ?> poster" class="poster-preview">
+                <?php endif; ?>
+                <input type="file" name="PosterFile" accept="image/jpeg,image/png,image/gif,image/webp">
+                <?php if (isset($errors['PosterFile'])): ?><div class="field-error"><?= h($errors['PosterFile']) ?></div><?php endif; ?>
+            </div>
+            <div style="grid-column:1/-1">
+                <label>Poster URL</label>
+                <input type="text" name="PosterUrl" placeholder="https://example.com/movie-poster.jpg" value="<?= h((string) $movie['PosterUrl']) ?>">
+                <?php if (isset($errors['PosterUrl'])): ?><div class="field-error"><?= h($errors['PosterUrl']) ?></div><?php endif; ?>
+                <p class="muted">Upload an image or enter an image URL.</p>
             </div>
             <div style="grid-column:1/-1">
                 <label>Description</label>

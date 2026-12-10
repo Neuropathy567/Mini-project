@@ -137,10 +137,58 @@ td { padding: 14px 8px; border-top: 1px solid var(--border); font-size: 14px; }
 .movie-card, .food-card {
   background: #fff; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow);
 }
+.movie-card {
+  display: flex;
+  flex-direction: column;
+}
+.movie-card .body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.movie-card .body .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+.movie-card-title {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.3;
+}
 .poster {
-  height: 140px;
+  height: 220px;
   background: linear-gradient(135deg, #4c1d95, #7c3aed);
   color: #fff; display: flex; align-items: flex-end; padding: 12px; font-weight: 700;
+}
+.movie-card img.poster {
+  display: block;
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  object-position: center;
+  padding: 0;
+  background: #fff;
+}
+.poster-placeholder { background: linear-gradient(135deg, #4c1d95, #7c3aed); }
+.poster-preview {
+  max-width: 350px;
+  max-height: 385px;
+  display: block;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  margin-bottom: 10px;
+}
+.movie-detail-poster {
+  max-width: 560px;
+  max-height: 370px;
+  display: block;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  margin: 0 auto 10px;
 }
 .movie-card .body, .food-card .body { padding: 14px; }
 .muted { color: var(--muted); font-size: 13px; }

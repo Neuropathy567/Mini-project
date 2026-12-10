@@ -2,6 +2,28 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/includes/db_connect.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_login();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_verify();
+    $quantities = [];
+    foreach ((array) ($_POST['food_qty'] ?? []) as $foodId => $quantity) {
+        $foodId = (int) $foodId;
+        $quantity = max(0, (int) $quantity);
+        if ($foodId > 0 && $quantity > 0) {
+            $quantities[$foodId] = $quantity;
+        }
+    }
+
+    if (!$quantities) {
+        $_SESSION['flash_error'] = 'Choose at least one food item to order.';
+        redirect('/customer/food.php');
+    }
+
+    $_SESSION['food_cart'] = $quantities;
+    $_SESSION['food_only_checkout'] = true;
+    redirect('/customer/checkout.php');
+}
 
 $q = trim((string) ($_GET['q'] ?? ''));
 $category = (string) ($_GET['category'] ?? '');
@@ -48,18 +70,31 @@ require dirname(__DIR__) . '/includes/header.php';
     <div></div>
     <button class="btn btn-primary" type="submit">Filter</button>
 </form>
-<p class="muted">Add snacks during ticket checkout so they are packed with your reservation.</p>
-<div class="food-grid">
-    <?php foreach ($items as $item):
-        $low = (int) $item['FoodQty'] < 50;
-        ?>
-        <article class="food-card">
-            <div class="body">
-                <h3><?= h($item['FoodName']) ?></h3>
-                <p class="muted"><?= h($item['FoodType']) ?> · <?= money_rm((float) $item['FoodPrice']) ?></p>
-                <span class="badge <?= $low ? 'badge-warn' : 'badge-ok' ?>"><?= $low ? 'Low Stock' : 'Available' ?></span>
-            </div>
-        </article>
-    <?php endforeach; ?>
-</div>
+<p class="muted">Choose food and continue directly to payment. A movie ticket is not required.</p>
+<form method="post">
+    <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+    <div class="food-grid">
+        <?php foreach ($items as $item):
+            $low = (int) $item['FoodQty'] < 50;
+            ?>
+            <article class="food-card">
+                <div class="body">
+                    <h3><?= h($item['FoodName']) ?></h3>
+                    <p class="muted"><?= h($item['FoodType']) ?> · <?= money_rm((float) $item['FoodPrice']) ?></p>
+                    <span class="badge <?= $low ? 'badge-warn' : 'badge-ok' ?>"><?= $low ? 'Low Stock' : 'Available' ?></span>
+                    <p></p>
+                    <label for="food-<?= (int) $item['FoodID'] ?>">Quantity</label>
+                    <input id="food-<?= (int) $item['FoodID'] ?>" type="number" min="0" max="<?= (int) $item['FoodQty'] ?>" name="food_qty[<?= (int) $item['FoodID'] ?>]" value="<?= (int) ($_SESSION['food_cart'][$item['FoodID']] ?? 0) ?>">
+                </div>
+            </article>
+        <?php endforeach; ?>
+    </div>
+    <?php if ($items): ?>
+        <div class="form-actions">
+            <button class="btn btn-primary" type="submit">Order food</button>
+        </div>
+    <?php else: ?>
+        <p class="muted">No food items are currently available.</p>
+    <?php endif; ?>
+</form>
 <?php require dirname(__DIR__) . '/includes/footer.php'; ?>

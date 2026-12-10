@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="grid" x2="1" y2="1">
+      <stop stop-color="#081820"/>
+      <stop offset=".55" stop-color="#112e38"/>
+      <stop offset="1" stop-color="#090d20"/>
+    </linearGradient>
+    <linearGradient id="vault" x2="1">
+      <stop stop-color="#09e3d1"/>
+      <stop offset="1" stop-color="#467eff"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#grid)"/>
+  <g stroke="#45e6d3" stroke-opacity=".16">
+    <path d="M0 130h600M0 190h600M0 250h600M0 310h600M0 370h600M0 430h600M0 490h600M0 550h600M0 610h600"/>
+    <path d="M80 0v650m80-650v650m80-650v650m80-650v650m80-650v650m80-650v650"/>
+  </g>
+  <path d="M139 249h322v322H139Z" fill="#08151f" stroke="url(#vault)" stroke-width="12"/>
+  <path d="M184 294h232v232H184Z" fill="#12323a" stroke="#73ffe3" stroke-width="4"/>
+  <circle cx="300" cy="410" r="76" fill="#08151f" stroke="#54f3d9" stroke-width="12"/>
+  <circle cx="300" cy="410" r="23" fill="#59f2dc"/>
+  <path d="M300 335v43m0 64v43m-75-75h43m64 0h43m-128-53 31 31m46 46 31 31m0-108-31 31m-46 46-31 31" stroke="#70ffe7" stroke-width="8"/>
+  <path d="M55 609h490v14H55zM81 648h438v8H81z" fill="#fa36a8" opacity=".78"/>
+  <path d="M75 686h170v20H75zm197 0h254v20H272zM110 727h310v10H110z" fill="#7e9bad" opacity=".55"/>
+  <path d="M68 196h112v14H68zm345 0h122v14H413zM96 584h73v13H96zm346 0h68v13h-68z" fill="#fa36a8"/>
+  <text x="55" y="101" fill="#9cfff0" font-family="Arial,sans-serif" font-size="18" letter-spacing="7">BREAK THE CODE. TAKE THE TRUTH.</text>
+  <text x="53" y="785" fill="#f2fffc" font-family="Arial,sans-serif" font-size="76" font-weight="900" letter-spacing="3">PIXEL</text>
+  <text x="53" y="850" fill="#52f2d9" font-family="Arial,sans-serif" font-size="69" font-weight="900" letter-spacing="3">HEIST</text>
+  <rect x="22" y="22" width="556" height="856" fill="none" stroke="#67f6df" stroke-opacity=".5"/>
+</svg>

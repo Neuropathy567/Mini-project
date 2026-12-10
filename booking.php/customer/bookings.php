@@ -18,6 +18,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         if (!$order) {
             throw new RuntimeException('Booking not found.');
         }
+        if (!in_array($order['PaymentStatus'], ['Pending', 'Paid'], true)) {
+            throw new RuntimeException('This booking has already been cancelled or cannot be cancelled.');
+        }
         $tstmt = $conn->prepare("
             SELECT t.*, s.ShowDate, s.StartTime
             FROM Ticket t JOIN Showtime s ON s.ShowtimeID = t.ShowtimeID
@@ -32,13 +35,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
                 throw new RuntimeException('Past screenings cannot be cancelled.');
             }
         }
-        $del = $conn->prepare('DELETE FROM Ticket WHERE OrderID = ?');
-        $del->bind_param('i', $orderId);
-        $del->execute();
-        $status = 'Refunded';
-        $upd = $conn->prepare('UPDATE `Order` SET PaymentStatus=? WHERE OrderID=?');
-        $upd->bind_param('si', $status, $orderId);
+        $status = 'Cancelled';
+        $upd = $conn->prepare("UPDATE `Order` SET PaymentStatus=? WHERE OrderID=? AND UserID=? AND PaymentStatus IN ('Pending', 'Paid')");
+        $upd->bind_param('sii', $status, $orderId, $userId);
         $upd->execute();
+        if ($upd->affected_rows !== 1) {
+            throw new RuntimeException('This booking has already been cancelled or cannot be cancelled.');
+        }
+        $releaseHold = $conn->prepare('DELETE FROM SeatHold WHERE ShowtimeID=? AND SeatNumber=? AND UserID=?');
+        foreach ($tickets as $ticket) {
+            $releaseHold->bind_param('isi', $ticket['ShowtimeID'], $ticket['SeatNumber'], $userId);
+            $releaseHold->execute();
+        }
         if ((int) $order['PointsEarned'] > 0 && $order['PaymentStatus'] === 'Paid') {
             $pts = (int) $order['PointsEarned'];
             $adj = $conn->prepare('UPDATE User SET PointsBalance = GREATEST(0, PointsBalance - ?), TotalPoints = GREATEST(0, TotalPoints - ?) WHERE UserID = ?');
@@ -47,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
             update_member_tier($conn, $userId);
         }
         $conn->commit();
-        $_SESSION['flash_success'] = 'Booking cancelled and seats released.';
+        $_SESSION['flash_success'] = 'Booking cancelled. Seats are now available, and booking details have been kept.';
     } catch (Throwable $e) {
         $conn->rollback();
         $_SESSION['flash_error'] = $e->getMessage();
@@ -57,11 +65,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
 
 $stmt = $conn->prepare("
     SELECT o.*, GROUP_CONCAT(CONCAT(t.SeatNumber, ' (', t.TicketType, ')') SEPARATOR ', ') AS seats,
-           m.MovieName, s.ShowDate, s.StartTime, s.ShowtimeID
+           m.MovieName, s.ShowDate, s.StartTime, s.ShowtimeID, h.HallType
     FROM `Order` o
     LEFT JOIN Ticket t ON t.OrderID = o.OrderID
     LEFT JOIN Showtime s ON s.ShowtimeID = t.ShowtimeID
     LEFT JOIN Movie m ON m.MovieID = s.MovieID
+    LEFT JOIN Hall h ON h.HallID = s.HallID
     WHERE o.UserID = ?
     GROUP BY o.OrderID
     ORDER BY o.OrderID DESC
@@ -77,7 +86,7 @@ require dirname(__DIR__) . '/includes/header.php';
 <div class="card">
     <table>
         <thead>
-        <tr><th>Order</th><th>Movie</th><th>Showtime</th><th>Seats</th><th>Status</th><th>Total</th><th>Actions</th></tr>
+        <tr><th>Order</th><th>Movie</th><th>Showtime</th><th>Hall type</th><th>Seats</th><th>Status</th><th>Total</th><th>Actions</th></tr>
         </thead>
         <tbody>
         <?php foreach ($orders as $o): ?>
@@ -85,6 +94,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <td>#<?= (int) $o['OrderID'] ?></td>
                 <td><?= h($o['MovieName'] ?? 'Food only') ?></td>
                 <td><?= h($o['ShowDate'] ? ($o['ShowDate'] . ' ' . substr((string) $o['StartTime'], 0, 5)) : '-') ?></td>
+                <td><?= h($o['HallType'] ?? '-') ?></td>
                 <td><?= h($o['seats'] ?? '-') ?></td>
                 <td><?= h($o['PaymentStatus']) ?></td>
                 <td><?= money_rm((float) $o['TotalAmount']) ?></td>

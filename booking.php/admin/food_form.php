@@ -28,6 +28,7 @@ if ($id > 0) {
 }
 
 $errors = [];
+$today = date('Y-m-d');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
     $item['FoodName'] = trim((string) ($_POST['FoodName'] ?? ''));
@@ -49,6 +50,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if ($item['FoodPrice'] === '' || (float) $item['FoodPrice'] < 0) {
         $errors['FoodPrice'] = 'Price cannot be empty or negative.';
+    }
+    if ($item['ExpiryDate'] !== '') {
+        $expiryDate = DateTimeImmutable::createFromFormat('!Y-m-d', $item['ExpiryDate']);
+        if (!$expiryDate || $expiryDate->format('Y-m-d') !== $item['ExpiryDate']) {
+            $errors['ExpiryDate'] = 'Enter a valid expiry date.';
+        } elseif ($item['ExpiryDate'] < $today) {
+            $errors['ExpiryDate'] = 'Expiry date cannot be in the past.';
+        }
     }
 
     if (!$errors) {
@@ -113,7 +122,8 @@ require dirname(__DIR__) . '/includes/header.php';
             </div>
             <div>
                 <label>Expiry Date</label>
-                <input type="date" name="ExpiryDate" value="<?= h((string) $item['ExpiryDate']) ?>">
+                <input type="date" name="ExpiryDate" min="<?= h($today) ?>" value="<?= h((string) $item['ExpiryDate']) ?>">
+                <?php if (isset($errors['ExpiryDate'])): ?><div class="field-error"><?= h($errors['ExpiryDate']) ?></div><?php endif; ?>
             </div>
             <div>
                 <label>Food ID / Code</label>

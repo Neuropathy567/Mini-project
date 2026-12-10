@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 900">
+  <defs>
+    <linearGradient id="midnight" x2="0" y2="1">
+      <stop stop-color="#111938"/>
+      <stop offset=".55" stop-color="#40345f"/>
+      <stop offset="1" stop-color="#d07a86"/>
+    </linearGradient>
+    <radialGradient id="moon">
+      <stop stop-color="#fff2cf"/>
+      <stop offset="1" stop-color="#f6c9b8"/>
+    </radialGradient>
+  </defs>
+  <rect width="600" height="900" fill="url(#midnight)"/>
+  <circle cx="415" cy="216" r="92" fill="url(#moon)"/>
+  <g fill="#fff4d7" opacity=".8">
+    <circle cx="93" cy="177" r="3"/><circle cx="196" cy="113" r="3"/><circle cx="513" cy="364" r="3"/>
+    <circle cx="111" cy="351" r="2"/><circle cx="322" cy="194" r="3"/><circle cx="506" cy="120" r="2"/>
+  </g>
+  <path d="M0 583q94-45 187 0t188 0q111-44 225 0v317H0Z" fill="#332443"/>
+  <path d="M82 626h436v214H82Z" rx="12" fill="#f0c4aa"/>
+  <path d="M97 649h406v166H97Z" fill="#fff0d6"/>
+  <path d="M151 760q24-104 77 0m-29 0q20-68 44 0m83 0q25-108 80 0m-30 0q18-66 44 0" fill="none" stroke="#d87f91" stroke-width="13" stroke-linecap="round"/>
+  <path d="M166 689q72-54 144 0 73-54 145 0" fill="none" stroke="#9c4567" stroke-width="15"/>
+  <path d="M135 842h330" stroke="#f9d99d" stroke-width="5"/>
+  <path d="M291 574q32-75 64 0m-32-53v68" fill="none" stroke="#d7f0cc" stroke-width="6"/>
+  <path d="M268 575q-38-37-52 2m165-2q38-37 52 2" fill="none" stroke="#a9d8bd" stroke-width="7"/>
+  <text x="54" y="101" fill="#ffe8d0" font-family="Georgia,serif" font-size="17" letter-spacing="6">SWEET DREAMS BEGIN AFTER DARK</text>
+  <text x="52" y="721" fill="#3c2548" font-family="Georgia,serif" font-size="55" font-weight="bold">MOONLIGHT</text>
+  <text x="52" y="782" fill="#834365" font-family="Georgia,serif" font-size="62" font-weight="bold">RECIPE</text>
+  <text x="56" y="871" fill="#fff0d7" font-family="Arial,sans-serif" font-size="14" letter-spacing="5">A LITTLE MAGIC. A LOT OF HEART.</text>
+  <rect x="22" y="22" width="556" height="856" fill="none" stroke="#ffe4d5" stroke-opacity=".58"/>
+</svg>

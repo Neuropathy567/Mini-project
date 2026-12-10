@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $info = $conn->query('SELECT u.*, t.TierName, t.GetPointRate, t.RequiredPoints FROM User u JOIN UserTier t ON t.TierID = u.TierID WHERE u.UserID = ' . $userId)->fetch_assoc();
 $rewards = $conn->query('SELECT * FROM Reward ORDER BY PointsRequired')->fetch_all(MYSQLI_ASSOC);
+$voucherScopes = ['all' => 'Any purchase', 'tickets' => 'Tickets only', 'food' => 'Food only'];
 $history = $conn->query('SELECT r.*, rw.RewardName FROM Redemption r JOIN Reward rw ON rw.RewardID = r.RewardID WHERE r.UserID = ' . $userId . ' ORDER BY r.RedemptionID DESC')->fetch_all(MYSQLI_ASSOC);
 $next = $conn->query('SELECT * FROM UserTier WHERE RequiredPoints > ' . (int) $info['TotalPoints'] . ' ORDER BY RequiredPoints ASC LIMIT 1')->fetch_assoc();
 
@@ -65,13 +66,21 @@ require dirname(__DIR__) . '/includes/header.php';
 </div>
 <div class="card" style="margin-bottom:18px">
     <h3>Redeem rewards</h3>
+    <p class="muted">Voucher rewards can be applied at checkout after redemption.</p>
     <table>
-        <thead><tr><th>Reward</th><th>Type</th><th>Points</th><th>Stock</th><th></th></tr></thead>
+        <thead><tr><th>Reward</th><th>Type</th><th>Benefit</th><th>Points</th><th>Stock</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rewards as $r): ?>
             <tr>
                 <td><?= h($r['RewardName']) ?></td>
                 <td><?= h($r['RewardType']) ?></td>
+                <td>
+                    <?php if ($r['RewardType'] === 'voucher' && $r['VoucherAmount'] !== null): ?>
+                        <?= money_rm((float) $r['VoucherAmount']) ?> · <?= h($voucherScopes[$r['VoucherScope']] ?? 'Any purchase') ?>
+                    <?php else: ?>
+                        -
+                    <?php endif; ?>
+                </td>
                 <td><?= (int) $r['PointsRequired'] ?></td>
                 <td><?= (int) $r['Stock'] ?></td>
                 <td>

@@ -49,6 +49,8 @@ CREATE TABLE Reward (
   RewardType VARCHAR(20) NOT NULL,
   PointsRequired INT(11) NOT NULL,
   Stock INT(11) NOT NULL DEFAULT 0,
+  VoucherAmount DECIMAL(10,2) DEFAULT NULL,
+  VoucherScope VARCHAR(20) NOT NULL DEFAULT 'all',
   PRIMARY KEY (RewardID)
 ) ENGINE=InnoDB;
 
@@ -157,7 +159,7 @@ CREATE TABLE Ticket (
   ShowtimeID INT(11) NOT NULL,
   TicketPrice DECIMAL(10,2) NOT NULL,
   PRIMARY KEY (TicketID),
-  UNIQUE KEY uq_showtime_seat (ShowtimeID, SeatNumber),
+  KEY idx_ticket_showtime_seat (ShowtimeID, SeatNumber),
   CONSTRAINT fk_ticket_order FOREIGN KEY (OrderID) REFERENCES `Order`(OrderID) ON DELETE CASCADE,
   CONSTRAINT fk_ticket_showtime FOREIGN KEY (ShowtimeID) REFERENCES Showtime(ShowtimeID)
 ) ENGINE=InnoDB;
@@ -192,34 +194,112 @@ INSERT INTO UserTier (TierName, GetPointRate, RequiredPoints) VALUES
 ('Platinum', 1.50, 1500);
 
 INSERT INTO Cinema (CinemaName, Location) VALUES
-('Starlight Cinema', 'Kuala Lumpur');
+('Starlight Cinema', 'Klcc'),
+('Starlight Cinema', 'Lalaport'),
+('Starlight Cinema', '1 Utama'),
+('Starlight Cinema', 'Pavilion Bukit Bintang'),
+('Starlight Cinema', 'Mid Valley'),
+('Starlight Cinema', 'Sunway Putra'),
+('Starlight Cinema', 'Sunway Velocity'),
+('Starlight Cinema', 'Sunway Pyramid');
 
 INSERT INTO Hall (HallType, Capacity, CinemaID, RowsCount, SeatsPerRow) VALUES
-('Delux', 80, 1, 8, 10),
-('Vmax', 80, 1, 8, 10),
-('Dolby Cinema', 80, 1, 8, 10);
+('Deluxe', 80, 1, 8, 10),
+('Indulge', 80, 1, 8, 10),
+('Imax', 80, 1, 8, 10),
+('Big Screen', 80, 1, 8, 10),
+('Dolby Cinema', 80, 1, 8, 10),
+('Deluxe', 80, 2, 8, 10),
+('Indulge', 80, 2, 8, 10),
+('Imax', 80, 2, 8, 10),
+('Big Screen', 80, 2, 8, 10),
+('4DX', 80, 2, 8, 10),
+('Deluxe', 80, 3, 8, 10),
+('Indulge', 80, 3, 8, 10),
+('Imax', 80, 3, 8, 10),
+('Big Screen', 80, 3, 8, 10),
+('4DX', 80, 3, 8, 10),
+('ScreenX', 80, 3, 8, 10),
+('Dolby Cinema', 80, 3, 8, 10),
+('Deluxe', 80, 4, 8, 10),
+('Imax', 80, 4, 8, 10),
+('Big Screen', 80, 4, 8, 10),
+('4DX', 80, 4, 8, 10),
+('Dolby Cinema', 80, 4, 8, 10),
+('Deluxe', 80, 5, 8, 10),
+('Indulge', 80, 5, 8, 10),
+('Big Screen', 80, 5, 8, 10),
+('ScreenX', 80, 5, 8, 10),
+('Dolby Cinema', 80, 5, 8, 10),
+('Deluxe', 80, 6, 8, 10),
+('Indulge', 80, 6, 8, 10),
+('Imax', 80, 6, 8, 10),
+('Big Screen', 80, 6, 8, 10),
+('Deluxe', 80, 7, 8, 10),
+('Indulge', 80, 7, 8, 10),
+('Imax', 80, 7, 8, 10),
+('Big Screen', 80, 7, 8, 10),
+('ScreenX', 80, 7, 8, 10),
+('Dolby Cinema', 80, 7, 8, 10),
+('Deluxe', 80, 8, 8, 10),
+('Indulge', 80, 8, 8, 10),
+('Imax', 80, 8, 8, 10),
+('Big Screen', 80, 8, 8, 10),
+('4DX', 80, 8, 8, 10),
+('ScreenX', 80, 8, 8, 10),
+('Dolby Cinema', 80, 8, 8, 10);
 
-INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, Status) VALUES
-('Neon Horizon', 'Action', 128, 'English', 'PG13', '2025-11-01', 'A courier races across a collapsing mega-city to deliver a drive that can reboot the grid.', 'Now Showing'),
-('Whisper House', 'Horror', 102, 'English', '18', '2025-10-18', 'A family inherits a coastal manor that records every secret whispered inside its walls.', 'Now Showing'),
-('Sky Garden', 'Romance', 115, 'Mandarin', 'PG13', '2025-12-01', 'Two botanists fall in love while restoring a rooftop garden above a noisy city.', 'Now Showing'),
-('Laugh Track', 'Comedy', 98, 'English', 'PG13', '2025-09-12', 'A washed-up sitcom writer must save live television in one chaotic night.', 'Now Showing'),
-('Crown of Ash', 'Fantasy', 141, 'English', 'PG13', '2025-08-20', 'A reluctant heir must reclaim a kingdom buried under volcanic glass.', 'Now Showing'),
-('Last Train Home', 'Drama', 119, 'Malay', 'PG13', '2025-07-05', 'A conductor spends one night helping passengers finish unfinished goodbyes.', 'Now Showing'),
-('Pixel Heist', 'Action', 110, 'English', 'PG13', '2026-01-10', 'Gamers are pulled into a virtual vault where stolen memories are currency.', 'Coming Soon'),
-('Moonlight Recipe', 'Romance', 108, 'Japanese', 'PG', '2026-02-14', 'A pastry chef and a night-shift astronomer share a tiny kitchen under the stars.', 'Coming Soon');
+INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, PosterUrl, Status) VALUES
+('Neon Horizon', 'Action', 128, 'English', 'PG13', '2025-11-01', 'A courier races across a collapsing mega-city to deliver a drive that can reboot the grid.', '/cinema_Booking/booking.php/assets/images/posters/neon-horizon.svg', 'Now Showing'),
+('Whisper House', 'Horror', 102, 'English', '18', '2025-10-18', 'A family inherits a coastal manor that records every secret whispered inside its walls.', '/cinema_Booking/booking.php/assets/images/posters/whisper-house.svg', 'Now Showing'),
+('Sky Garden', 'Romance', 115, 'Mandarin', 'PG13', '2025-12-01', 'Two botanists fall in love while restoring a rooftop garden above a noisy city.', '/cinema_Booking/booking.php/assets/images/posters/sky-garden.svg', 'Now Showing'),
+('Laugh Track', 'Comedy', 98, 'English', 'PG13', '2025-09-12', 'A washed-up sitcom writer must save live television in one chaotic night.', '/cinema_Booking/booking.php/assets/images/posters/laugh-track.svg', 'Now Showing'),
+('Crown of Ash', 'Fantasy', 141, 'English', 'PG13', '2025-08-20', 'A reluctant heir must reclaim a kingdom buried under volcanic glass.', '/cinema_Booking/booking.php/assets/images/posters/crown-of-ash.svg', 'Now Showing'),
+('Last Train Home', 'Drama', 119, 'Malay', 'PG13', '2025-07-05', 'A conductor spends one night helping passengers finish unfinished goodbyes.', '/cinema_Booking/booking.php/assets/images/posters/last-train-home.svg', 'Now Showing'),
+('Pixel Heist', 'Action', 110, 'English', 'PG13', '2026-01-10', 'Gamers are pulled into a virtual vault where stolen memories are currency.', '/cinema_Booking/booking.php/assets/images/posters/pixel-heist.svg', 'Coming Soon'),
+('Moonlight Recipe', 'Romance', 108, 'Japanese', 'PG', '2026-02-14', 'A pastry chef and a night-shift astronomer share a tiny kitchen under the stars.', '/cinema_Booking/booking.php/assets/images/posters/moonlight-recipe.svg', 'Coming Soon');
 
 INSERT INTO Showtime (MovieID, HallID, ShowDate, StartTime, BasePrice) VALUES
-(1, 2, CURDATE(), '14:00:00', 22.00),
-(1, 2, CURDATE(), '19:30:00', 28.00),
-(1, 2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '20:00:00', 28.00),
-(2, 1, CURDATE(), '16:15:00', 18.00),
-(2, 1, CURDATE(), '21:00:00', 20.00),
-(3, 3, CURDATE(), '13:00:00', 18.00),
-(3, 3, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '18:45:00', 22.00),
-(4, 1, CURDATE(), '11:30:00', 16.00),
-(5, 2, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '15:00:00', 24.00),
-(6, 3, CURDATE(), '17:20:00', 18.00);
+(1, 6, CURDATE(), '14:00:00', 22.00),
+(1, 1, CURDATE(), '19:30:00', 28.00),
+(1, 11, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '20:00:00', 28.00),
+(1, 15, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '22:00:00', 28.00),
+(1, 20, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '17:45:00', 28.00),
+(2, 5, CURDATE(), '16:15:00', 18.00),
+(2, 30, CURDATE(), '21:00:00', 20.00),
+(2, 26, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '10:00:00', 28.00),
+(2, 39, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '14:30:00', 28.00),
+(2, 40, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '12:00:00', 28.00),
+(3, 30, CURDATE(), '13:00:00', 18.00),
+(3, 43, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '10:45:00', 28.00),
+(3, 22, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '10:30:00', 28.00),
+(3, 29, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '14:00:00', 28.00),
+(3, 42, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '16:00:00', 28.00),
+(4, 19, CURDATE(), '11:30:00', 16.00),
+(4, 42, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '16:00:00', 28.00),
+(4, 24, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '11:45:00', 28.00),
+(4, 34, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '10:00:00', 28.00),
+(4, 12, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '13:30:00', 28.00),
+(5, 2, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '15:00:00', 24.00),
+(5, 12, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '18:30:00', 24.00),
+(5, 25, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '14:30:00', 24.00),
+(5, 32, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '15:00:00', 24.00),
+(5, 9, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '20:00:00', 24.00),
+(6, 7, CURDATE(), '17:20:00', 18.00),
+(6, 9, DATE_ADD(CURDATE(), INTERVAL 4 DAY), '21:45:00', 24.00),
+(6, 14, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '13:30:00', 24.00),
+(6, 18, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '16:30:00', 24.00),
+(6, 23, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '17:00:00', 24.00),
+(7, 3, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '19:30:00', 28.00),
+(7, 8, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '10:30:00', 28.00),
+(7, 13, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '10:30:00', 28.00),
+(7, 17, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '11:00:00', 28.00),
+(7, 21, DATE_ADD(CURDATE(), INTERVAL 2 DAY), '16:00:00', 28.00),
+(8, 4, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '20:45:00', 28.00),
+(8, 10, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '22:45:00', 28.00),
+(8, 16, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '10:00:00', 28.00),
+(8, 27, DATE_ADD(CURDATE(), INTERVAL 1 DAY), '14:45:00', 28.00),
+(8, 31, DATE_ADD(CURDATE(), INTERVAL 3 DAY), '18:45:00', 28.00);
 
 INSERT INTO Food (FoodCode, FoodName, FoodType, FoodQty, FoodPrice, PointsRequired, ExpiryDate) VALUES
 ('F101', 'Popcorn', 'Snacks', 120, 12.00, 0, '2025-05-20'),
@@ -229,10 +309,10 @@ INSERT INTO Food (FoodCode, FoodName, FoodType, FoodQty, FoodPrice, PointsRequir
 ('F105', 'Coca Cola', 'Beverages', 200, 6.00, 0, '2025-05-25'),
 ('F106', 'Bottled Water', 'Beverages', 150, 4.00, 0, '2025-05-30');
 
-INSERT INTO Reward (RewardName, RewardType, PointsRequired, Stock) VALUES
-('Free Small Popcorn', 'voucher', 200, 40),
-('Movie Poster Card', 'Collectibles', 150, 25),
-('RM10 Ticket Voucher', 'voucher', 400, 20);
+INSERT INTO Reward (RewardName, RewardType, PointsRequired, Stock, VoucherAmount, VoucherScope) VALUES
+('RM10 Food Voucher', 'voucher', 200, 40, 12.00, 'food'),
+('Movie Poster Card', 'Collectibles', 150, 25, NULL, 'all'),
+('RM10 Ticket Voucher', 'voucher', 400, 20, 10.00, 'tickets');
 
 INSERT INTO Promotion (PromoCode, PromoName, DiscountType, DiscountValue, ValidFrom, ValidTo, Status) VALUES
 ('CINEMA10', 'Weekend 10% Off', 'percent', 10.00, '2025-01-01', '2027-12-31', 'Active'),
