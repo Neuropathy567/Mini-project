@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
             update_member_tier($conn, $userId);
         }
         $conn->commit();
-        $_SESSION['flash_success'] = 'Booking cancelled. Seats are now available, and booking details have been kept.';
+        $_SESSION['flash_success'] = 'Booking cancelled.';
     } catch (Throwable $e) {
         $conn->rollback();
         $_SESSION['flash_error'] = $e->getMessage();
@@ -89,7 +89,7 @@ $navActive = 'bookings';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
-    // The bookings page displays a table of the user's past and upcoming bookings, including order ID, movie name, showtime details, hall type, selected seats, payment status, total amount, and available actions. Users can change seats for pending bookings or cancel bookings that are still pending or paid.
+    <!-- The bookings page displays a table of the user's past and upcoming bookings, including order ID, movie name, showtime details, hall type, selected seats, payment status, total amount, and available actions. Users can change seats for pending bookings or cancel bookings that are still pending or paid. -->
     <table>
         <thead>
         <tr><th>Order</th><th>Movie</th><th>Showtime</th><th>Hall type</th><th>Seats</th><th>Status</th><th>Total</th><th>Actions</th></tr>

@@ -35,7 +35,7 @@ $pageTitle = $movie['MovieName'];
 $navActive = 'home';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-// The movie detail page shows the poster, description, and a filterable list of upcoming showtimes for this movie.
+<!-- The movie detail page shows the poster, description, and a filterable list of upcoming showtimes for this movie. -->
 <div class="card">
     <?php if (!empty($movie['PosterUrl'])): ?>
         <img class="movie-detail-poster" src="<?= h((string) $movie['PosterUrl']) ?>" alt="<?= h($movie['MovieName']) ?> poster">
@@ -64,7 +64,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <tr><th>Location</th><th>Date</th><th>Time</th><th>Hall type</th><th>Price</th><th></th></tr>
             </thead>
             <tbody>
-                // Show a message if no showtimes match the selected hall type, otherwise list all matching showtimes with a "Select" button for each.
+                <!-- Show a message if no showtimes match the selected hall type, otherwise list all matching showtimes with a "Select" button for each. -->
                 <?php if (!$showtimes): ?>
                     <tr><td colspan="6" class="muted">No upcoming showtimes match this hall type.</td></tr>
                 <?php else: ?>

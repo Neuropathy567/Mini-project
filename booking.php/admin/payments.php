@@ -31,7 +31,7 @@ $navActive = 'payments';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
-    // The payments table displays a list of all orders, including the order ID, customer name, payment method, payment status, applied promo code (if any), total amount, and order date. Staff can update the payment status of each order using a dropdown menu. If an order has been cancelled, the dropdown is disabled to prevent further changes. The table allows staff to manage payment records efficiently.
+    <!-- The payments table displays a list of all orders, including the order ID, customer name, payment method, payment status, applied promo code (if any), total amount, and order date. Staff can update the payment status of each order using a dropdown menu. If an order has been cancelled, the dropdown is disabled to prevent further changes. The table allows staff to manage payment records efficiently. -->
     <table>
         <thead>
         <tr><th>Order</th><th>Customer</th><th>Method</th><th>Status</th><th>Promo</th><th>Total</th><th>Date</th><th></th></tr>
@@ -57,6 +57,7 @@ require dirname(__DIR__) . '/includes/header.php';
                                 <option value="<?= $st ?>" <?= $o['PaymentStatus'] === $st ? 'selected' : '' ?>><?= $st ?></option>
                             <?php endforeach; ?>
                         </select>
+                        <p></p>
                         <button class="btn btn-primary" type="submit" <?= $o['PaymentStatus'] === 'Cancelled' ? 'disabled' : '' ?>>Update</button>
                     </form>
                 </td>

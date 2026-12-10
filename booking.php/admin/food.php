@@ -63,7 +63,7 @@ require dirname(__DIR__) . '/includes/header.php';
         <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search by food name or ID...">
     </div>
     <div>
-        // The category filter allows staff to filter the food list by category (Snacks, Main Course, Beverages). The selected category is preserved in the dropdown after form submission.
+        <!-- The category filter allows staff to filter the food list by category (Snacks, Main Course, Beverages). The selected category is preserved in the dropdown after form submission. -->
         <label>Category</label>
         <select name="category">
             <option value="">All Categories</option>
@@ -73,7 +73,7 @@ require dirname(__DIR__) . '/includes/header.php';
         </select>
     </div>
     <div>
-        // The status filter allows staff to filter the food list by availability status (Available or Low Stock). The selected status is preserved in the dropdown after form submission.
+        <!-- The status filter allows staff to filter the food list by availability status (Available or Low Stock). The selected status is preserved in the dropdown after form submission. -->
         <label>Status</label>
         <select name="status">
             <option value="">All Status</option>
@@ -84,7 +84,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <button class="btn btn-primary" type="submit">Filter</button>
 </form>
 <div class="card">
-    // The food list table displays all food items in the system, including their ID, name, category, quantity, expiry date, availability status, and actions (Edit/Delete). Staff can manage food items efficiently using this interface. The table is populated with data from the database and allows filtering by search term, category, and status.
+    <!-- The food list table displays all food items in the system, including their ID, name, category, quantity, expiry date, availability status, and actions (Edit/Delete). Staff can manage food items efficiently using this interface. The table is populated with data from the database and allows filtering by search term, category, and status. -->
     <table>
         <thead>
         <tr>

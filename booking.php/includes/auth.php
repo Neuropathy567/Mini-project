@@ -38,6 +38,20 @@ function require_login(): void
         $_SESSION['flash_error'] = 'Please log in to continue.';
         redirect('/login.php');
     }
+
+    // Check if the logged-in user's account is still active.
+    global $conn;
+    $userId = (int) current_user()['UserID'];
+    $stmt = $conn->prepare('SELECT MembershipStatus FROM User WHERE UserID = ?');
+    $stmt->bind_param('i', $userId);
+    $stmt->execute();
+    $user = $stmt->get_result()->fetch_assoc();
+    if (!$user || $user['MembershipStatus'] !== 'Active') {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        $_SESSION['flash_error'] = 'This account is no longer active. Please log in with an active account.';
+        redirect('/login.php');
+    }
 }
 
 function require_staff(): void

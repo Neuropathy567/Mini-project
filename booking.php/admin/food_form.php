@@ -101,7 +101,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="form-grid">
-            // The food form allows staff to add or edit a food item in the system. It includes fields for the food name, category, quantity, price, points required, expiry date, and an optional food code. The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing food item or adds a new one to the database.
+            <!-- The food form allows staff to add or edit a food item in the system. It includes fields for the food name, category, quantity, price, points required, expiry date, and an optional food code. The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing food item or adds a new one to the database. -->
             <div>
                 <label>Food Name</label>
                 <input type="text" name="FoodName" value="<?= h((string) $item['FoodName']) ?>" placeholder="Enter food name">

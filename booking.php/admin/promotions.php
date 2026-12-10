@@ -82,7 +82,7 @@ $navActive = 'promos';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="toolbar">
-    // The promotions page allows staff to manage promotion codes, including creating new promotions, editing existing ones, and deleting them. Staff can also auto-generate a promotion code with default settings. The page displays a form for adding or editing promotions, with fields for the promo code, name, discount type and value, validity dates, and status. Below the form is a table listing all existing promotions with options to edit or delete each one.
+    <!-- The promotions page allows staff to manage promotion codes, including creating new promotions, editing existing ones, and deleting them. Staff can also auto-generate a promotion code with default settings. The page displays a form for adding or editing promotions, with fields for the promo code, name, discount type and value, validity dates, and status. Below the form is a table listing all existing promotions with options to edit or delete each one. -->
     <form method="post">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <input type="hidden" name="action" value="generate">
@@ -90,7 +90,7 @@ require dirname(__DIR__) . '/includes/header.php';
     </form>
 </div>
 <div class="card" style="margin-bottom:18px">
-    // The promotion form allows staff to create or edit a promotion code. It includes fields for the promo code, promotion name, discount type (percent or fixed), discount value, validity dates (from and to), and status (active or inactive). The form uses CSRF protection and pre-fills fields with existing data when editing a promotion. JavaScript is used to ensure that the "Valid To" date is always after the "Valid From" date and that both dates are not in the past.
+    <!-- The promotion form allows staff to create or edit a promotion code. It includes fields for the promo code, promotion name, discount type (percent or fixed), discount value, validity dates (from and to), and status (active or inactive). The form uses CSRF protection and pre-fills fields with existing data when editing a promotion. JavaScript is used to ensure that the "Valid To" date is always after the "Valid From" date and that both dates are not in the past. -->
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <input type="hidden" name="id" value="<?= $edit ? (int) $edit['PromoID'] : 0 ?>">
@@ -156,7 +156,7 @@ validFromInput.addEventListener('change', updateValidToMinimum);
 updateValidToMinimum();
 </script>
 <div class="card">
-    // The promotions table lists all existing promotion codes, including their code, name, discount type and value, validity dates, and status. Each promotion has options to edit or delete it. The table is populated with data from the database and allows staff to manage promotions efficiently.
+    <!-- The promotions table lists all existing promotion codes, including their code, name, discount type and value, validity dates, and status. Each promotion has options to edit or delete it. The table is populated with data from the database and allows staff to manage promotions efficiently. -->
     <table>
         <thead><tr><th>Code</th><th>Name</th><th>Discount</th><th>Validity</th><th>Status</th><th></th></tr></thead>
         <tbody>

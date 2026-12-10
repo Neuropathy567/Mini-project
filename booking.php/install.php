@@ -1,5 +1,5 @@
-// install.php is a one-time script to create the database schema and insert an initial admin user. It should be removed after use.
 <?php
+// install.php is a one-time script to create the database schema and insert an initial admin user. It should be removed after use.
 declare(strict_types=1);
 
 $mysqli = new mysqli('127.0.0.1', 'root', '');

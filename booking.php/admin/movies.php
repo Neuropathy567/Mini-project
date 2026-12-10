@@ -49,7 +49,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <a class="btn btn-primary" href="<?= h(APP_BASE) ?>/admin/movie_form.php">Add New Movie</a>
 </div>
 <form class="filter-bar" method="get">
-    // The movie filter bar allows staff to search for movies by title and filter by status (Now Showing or Coming Soon). The form submits via GET, and the selected filters are preserved in the input fields.
+    <!-- The movie filter bar allows staff to search for movies by title and filter by status (Now Showing or Coming Soon). The form submits via GET, and the selected filters are preserved in the input fields. -->
     <div>
         <label>Search Movie</label>
         <input type="text" name="q" value="<?= h($q) ?>" placeholder="Search by movie title">
@@ -66,7 +66,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <button class="btn btn-primary" type="submit">Filter</button>
 </form>
 <div class="card">
-    // The movie list page allows staff to manage the movies in the system. Staff can add new movies, edit existing ones, or delete them. The page includes a filter bar that allows staff to search for movies by title and filter by status (Now Showing or Coming Soon). The list of movies is displayed in a table format, showing details such as the movie name, genre, duration, language, release date, and status. Each movie has action buttons for editing or deleting it.
+    <!-- The movie list page allows staff to manage the movies in the system. Staff can add new movies, edit existing ones, or delete them. The page includes a filter bar that allows staff to search for movies by title and filter by status (Now Showing or Coming Soon). The list of movies is displayed in a table format, showing details such as the movie name, genre, duration, language, release date, and status. Each movie has action buttons for editing or deleting it. -->
     <table>
         <thead>
         <tr>

@@ -324,7 +324,7 @@ $navActive = 'bookings';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
-    // The checkout form displays the selected movie and showtime details, the list of selected tickets with their seat numbers, types, and prices, or the food order details if it's a food-only order. It also shows any errors that occurred during the checkout process. The form allows the user to apply a promo code, select a reward voucher, choose a payment method, and submit the payment.
+    <!-- The checkout form displays the selected movie and showtime details, the list of selected tickets with their seat numbers, types, and prices, or the food order details if it's a food-only order. It also shows any errors that occurred during the checkout process. The form allows the user to apply a promo code, select a reward voucher, choose a payment method, and submit the payment. -->
     <?php if ($booking): ?>
         <h3><?= h($show['MovieName']) ?></h3>
         <p class="muted"><?= h($show['ShowDate']) ?> <?= h(substr((string) $show['StartTime'], 0, 5)) ?> · <?= h($show['HallType']) ?></p>
@@ -352,12 +352,12 @@ require dirname(__DIR__) . '/includes/header.php';
         <h3><?= $foodOnly ? 'Add on' : 'Pre-order food' ?></h3>
         <?php foreach ($foodItems as $food): ?>
             <div class="toolbar">
-                // Each food item in the checkout form displays the food name, type, price, and available stock. Customers can specify the quantity they wish to order, which is limited to the available stock. The quantity input is pre-filled with any previously selected quantities from the session or form submission.
+                <!-- Each food item in the checkout form displays the food name, type, price, and available stock. Customers can specify the quantity they wish to order, which is limited to the available stock. The quantity input is pre-filled with any previously selected quantities from the session or form submission. -->
                 <span><?= h($food['FoodName']) ?> (<?= h($food['FoodType']) ?>) · <?= money_rm((float) $food['FoodPrice']) ?> · stock <?= (int) $food['FoodQty'] ?></span>
                 <input style="max-width:90px" type="number" min="0" max="<?= (int) $food['FoodQty'] ?>" name="food_qty[<?= (int) $food['FoodID'] ?>]" value="<?= (int) ($foodQty[$food['FoodID']] ?? 0) ?>">
             </div>
         <?php endforeach; ?>
-        // The reward voucher selection allows customers to choose from their available reward vouchers to apply a discount to their order. If no vouchers are available, a message is displayed indicating that there are no unused reward vouchers.
+        <!-- The reward voucher selection allows customers to choose from their available reward vouchers to apply a discount to their order. If no vouchers are available, a message is displayed indicating that there are no unused reward vouchers. -->
         <label for="reward-voucher">Reward voucher</label>
         <select id="reward-voucher" name="VoucherRedemptionID">
             <option value="0">No voucher</option>
@@ -377,7 +377,7 @@ require dirname(__DIR__) . '/includes/header.php';
                 <option value="<?= h($m) ?>" <?= $paymentMethod === $m ? 'selected' : '' ?>><?= h($m) ?></option>
             <?php endforeach; ?>
         </select>
-        // The order summary displays the subtotal for tickets and food, the total discounts applied from promotions and vouchers, and the final grand total to be paid. Customers can apply discounts or proceed to pay for their order.
+        <!-- The order summary displays the subtotal for tickets and food, the total discounts applied from promotions and vouchers, and the final grand total to be paid. Customers can apply discounts or proceed to pay for their order. -->
         <p>Tickets: <?= money_rm($ticketSubtotal) ?> · Food: <?= money_rm($foodTotal) ?> · Promo: <?= money_rm($discount) ?> · Voucher: <?= money_rm($voucherDiscount) ?></p>
         <h3>Total <?= money_rm($grand) ?></h3>
         <div class="form-actions">

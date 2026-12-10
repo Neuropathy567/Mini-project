@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$errors) {
-        $stmt = $conn->prepare('SELECT * FROM User WHERE UserEmail = ?');
+        $stmt = $conn->prepare("SELECT * FROM User WHERE UserEmail = ? AND MembershipStatus = 'Active'");
         $stmt->bind_param('s', $email);
         $stmt->execute();
         $user = $stmt->get_result()->fetch_assoc();

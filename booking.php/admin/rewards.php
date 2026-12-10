@@ -91,7 +91,7 @@ $navActive = 'rewards';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card" style="margin-bottom:18px">
-    // The rewards page allows staff to add new reward items, specifying the name, type (voucher or collectible), points required for redemption, stock quantity, and voucher details if applicable. It also displays a table of existing reward items with their details.
+    <!-- The rewards page allows staff to add new reward items, specifying the name, type (voucher or collectible), points required for redemption, stock quantity, and voucher details if applicable. It also displays a table of existing reward items with their details. -->
     <h3>Add Reward Item</h3>
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
@@ -155,7 +155,7 @@ rewardTypeInput.addEventListener('change', toggleVoucherFields);
 toggleVoucherFields();
 </script>
 <div class="card">
-    // The rewards table lists all available reward items, including their name, type, benefit (voucher amount and scope for vouchers), points required for redemption, and current stock. If no rewards have been added yet, a message is displayed indicating that.
+    <!-- The rewards table lists all available reward items, including their name, type, benefit (voucher amount and scope for vouchers), points required for redemption, and current stock. If no rewards have been added yet, a message is displayed indicating that. -->
     <h3>Reward Items</h3>
     <table>
         <thead><tr><th>Reward</th><th>Type</th><th>Benefit</th><th>Points Required</th><th>Stock</th></tr></thead>

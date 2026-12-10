@@ -128,7 +128,7 @@ $pageTitle = 'Select Seats';
 $navActive = 'home';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-// The seat selection page shows the movie name, showtime details, and a visual seat map. Customers can select available seats and specify ticket types before proceeding to checkout.
+<!-- The seat selection page shows the movie name, showtime details, and a visual seat map. Customers can select available seats and specify ticket types before proceeding to checkout. -->
 <div class="card">
     <h2><?= h($show['MovieName']) ?></h2>
     <p class="muted"><?= h($show['ShowDate']) ?> · <?= h(substr((string) $show['StartTime'], 0, 5)) ?> · <?= h($show['HallType']) ?> · <?= money_rm((float) $show['BasePrice']) ?></p>

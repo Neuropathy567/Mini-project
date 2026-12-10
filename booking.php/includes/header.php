@@ -47,7 +47,7 @@ $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
     <div class="main-wrap">
         <header class="topbar">
             <h1><?= h($pageTitle) ?></h1>
-            // The topbar shows the current user's name and a logout link, or login/signup links for guests.
+            <!-- The topbar shows the current user's name and a logout link, or login/signup links for guests. -->
             <div class="topbar-user">
                 <?php if ($user): ?>
                     <span><?= h($user['UserName']) ?></span>
@@ -59,7 +59,7 @@ $styleVersion = (int) filemtime(dirname(__DIR__) . '/assets/css/style.css');
                 <?php endif; ?>
             </div>
         </header>
-        // The main content area is filled by each page's own template.
+        <!-- The main content area is filled by each page's own template. -->
         <main class="content">
             <?php if ($msg = flash('flash_success')): ?>
                 <div class="alert alert-success"><?= h($msg) ?></div>

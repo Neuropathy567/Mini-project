@@ -37,7 +37,7 @@ require __DIR__ . '/includes/header.php';
     <?php endforeach; ?>
 </div>
 
-// The rest of the page shows all movies, including those not currently showing, so customers can see upcoming releases and book tickets in advance.
+<!-- The rest of the page shows all movies, including those not currently showing, so customers can see upcoming releases and book tickets in advance. -->
 <div class="movie-grid">
     <?php foreach ($movies as $movie): ?>
         <article class="movie-card">

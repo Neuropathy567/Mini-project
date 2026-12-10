@@ -142,7 +142,7 @@ $navActive = 'movies';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
 <div class="card">
-    // The movie form allows staff to add or edit a movie in the system. It includes fields for the movie title, genre, duration, language, rating, release date, description, poster image (either uploaded or via URL), and status (Now Showing or Coming Soon). The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing movie or adds a new one to the database.
+    <!-- The movie form allows staff to add or edit a movie in the system. It includes fields for the movie title, genre, duration, language, rating, release date, description, poster image (either uploaded or via URL), and status (Now Showing or Coming Soon). The form uses CSRF protection and displays validation errors for each field if any validation fails. When submitted, the form processes the input and either updates an existing movie or adds a new one to the database. -->
     <form method="post" enctype="multipart/form-data" novalidate>
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <div class="form-grid">

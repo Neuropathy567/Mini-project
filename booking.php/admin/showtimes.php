@@ -81,7 +81,7 @@ $pageTitle = 'Showtimes';
 $navActive = 'showtimes';
 require dirname(__DIR__) . '/includes/header.php';
 ?>
-// The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date.
+<!-- The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date. -->
 <div class="card" style="margin-bottom:18px">
     <form method="post" class="form-grid">
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
@@ -162,7 +162,7 @@ showDateInput.addEventListener('change', updateStartTimeMinimum);
 updateStartTimeMinimum();
 </script>
 <div class="card">
-    // The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date.
+    <!-- The showtimes page displays a form for adding new showtimes, including fields for selecting a movie, location, hall, date, time, and base price. It also shows a filterable table of existing showtimes with options to delete them. The form and table are populated with data from the database, and JavaScript is used to dynamically filter hall options based on the selected location and to enforce minimum start times based on the selected date. -->
     <form class="filter-bar" method="get">
         <div>
             <label for="showtime-movie-filter">Filter by movie</label>
