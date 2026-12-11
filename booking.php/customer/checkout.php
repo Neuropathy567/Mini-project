@@ -14,27 +14,72 @@ if (!$booking && !$foodOnly) {
 }
 
 // The booking array contains the selected showtime, tickets, and any order being edited. If editing an existing order, the order ID is included to allow reuse of the pending order.
+
 $showtimeId = $booking ? (int) $booking['showtime_id'] : 0;
 $editingOrderId = (int) ($booking['edit_order'] ?? 0);
 $show = null;
+$cinemaId = 0;
+
 if ($booking) {
     $stmt = $conn->prepare("
-        SELECT s.*, m.MovieName, h.HallType
-        FROM Showtime s JOIN Movie m ON m.MovieID = s.MovieID JOIN Hall h ON h.HallID = s.HallID
+        SELECT s.*, m.MovieName, h.HallType,
+               h.CinemaID, c.CinemaName, c.Location
+        FROM Showtime s
+        JOIN Movie m ON m.MovieID = s.MovieID
+        JOIN Hall h ON h.HallID = s.HallID
+        JOIN Cinema c ON c.CinemaID = h.CinemaID
         WHERE s.ShowtimeID = ?
     ");
     $stmt->bind_param('i', $showtimeId);
     $stmt->execute();
     $show = $stmt->get_result()->fetch_assoc();
-}
 
-$foodItems = $conn->query('SELECT * FROM Food ORDER BY FoodName')->fetch_all(MYSQLI_ASSOC);
+    if (!$show) {
+        exit('Selected showtime could not be found.');
+    }
+
+    $cinemaId = (int) $show['CinemaID'];
+} else {
+    // Food-only orders must use the cinema selected on the food page.
+    $cinemaId = (int) ($_SESSION['food_cinema_id'] ?? 0);
+
+    if ($cinemaId <= 0) {
+        $_SESSION['flash_error'] = 'Please select a cinema before ordering food.';
+        redirect('/customer/food.php');
+    }
+
+    $cinemaStmt = $conn->prepare(
+        'SELECT CinemaID, CinemaName, Location FROM Cinema WHERE CinemaID = ?'
+    );
+    $cinemaStmt->bind_param('i', $cinemaId);
+    $cinemaStmt->execute();
+    $selectedCinema = $cinemaStmt->get_result()->fetch_assoc();
+
+    if (!$selectedCinema) {
+        unset($_SESSION['food_cinema_id']);
+        $_SESSION['flash_error'] = 'Selected cinema is unavailable. Please choose again.';
+        redirect('/customer/food.php');
+    }
+}
+$foodStmt = $conn->prepare("
+    SELECT f.*, cf.FoodQty AS CinemaFoodQty
+    FROM Food f
+    JOIN CinemaFood cf ON cf.FoodID = f.FoodID
+    WHERE cf.CinemaID = ?
+      AND cf.FoodQty > 0
+      AND (f.ExpiryDate IS NULL OR f.ExpiryDate >= CURDATE())
+    ORDER BY f.FoodName
+");
+$foodStmt->bind_param('i', $cinemaId);
+$foodStmt->execute();
+$foodItems = $foodStmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $ticketSubtotal = 0.0;
 // Ticket and food totals are calculated separately so promo and voucher scopes can be enforced.
+if ($booking) {
 foreach ($booking['tickets'] ?? [] as $t) {
     $ticketSubtotal += (float) $t['price'];
 }
-
+}
 $errors = [];
 $promoCode = trim((string) ($_POST['promo'] ?? ''));
 $voucherRedemptionId = (int) ($_POST['VoucherRedemptionID'] ?? 0);
@@ -73,7 +118,7 @@ foreach ($foodItems as $food) {
     $foodPaymentModes[$foodId] = $paymentMode;
 
     if ($qty > 0) {
-        if ($qty > (int) $food['FoodQty']) {
+        if ($qty > (int) $food['CinemaFoodQty']) {
             $errors[] = $food['FoodName'] . ' does not have enough stock.';
             continue;
         }
@@ -283,15 +328,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 $del = $conn->prepare('DELETE FROM Ticket WHERE OrderID = ?');
                 $del->bind_param('i', $editOrder);
                 $del->execute();
-                $upd = $conn->prepare('UPDATE `Order` SET PointsUsed=?, PointsEarned=?, PaymentMethod=?, PaymentStatus=?, PromoID=NULLIF(?,0), DiscountAmount=?, TotalAmount=? WHERE OrderID=? AND UserID=? AND PaymentStatus="Pending"');
-                $status = 'Paid';
-                $upd->bind_param('issiiddii', $foodPointsTotal, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand, $editOrder, $userId);
-                $upd->execute();
-                $orderId = $editOrder;
+                $upd = $conn->prepare('
+                UPDATE `Order`
+                SET PointsUsed = ?,
+                    PointsEarned = ?,
+                    PaymentMethod = ?,
+                    PaymentStatus = ?,
+                    PromoID = NULLIF(?, 0),
+                    DiscountAmount = ?,
+                    TotalAmount = ?,
+                    CinemaID = ?
+                WHERE OrderID = ?
+                AND UserID = ?
+                AND PaymentStatus = "Pending"
+                ');
+
+            $status = 'Paid';
+
+            $upd->bind_param(
+                'iissiddiii',
+                $foodPointsTotal,
+                $pointsEarned,
+                $paymentMethod,
+                $status,
+                $promoId,
+                $totalDiscount,
+                $grand,
+                $cinemaId,
+                $editOrder,
+                $userId
+            );
+
+            $upd->execute();
+
+            if ($upd->affected_rows !== 1) {
+                throw new RuntimeException('Pending order could not be updated.');
+            }
+
+            $orderId = $editOrder;
             } else {
-                $ins = $conn->prepare('INSERT INTO `Order` (UserID, PointsUsed, PointsEarned, PaymentMethod, PaymentStatus, PromoID, DiscountAmount, TotalAmount) VALUES (?, ?, ?, ?, ?, NULLIF(?,0), ?, ?)');
+               $ins = $conn->prepare('
+                 INSERT INTO `Order`
+                (UserID, CinemaID, PointsUsed, PointsEarned, PaymentMethod,
+                PaymentStatus, PromoID, DiscountAmount, TotalAmount)
+                VALUES (?, ?, ?, ?, ?, ?, NULLIF(?,0), ?, ?)
+                ');
                 $status = 'Paid';
-                $ins->bind_param('iiissidd', $userId, $foodPointsTotal, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand);
+
+                $ins->bind_param(
+                'iiiissidd',
+                $userId,
+                $cinemaId,
+                $foodPointsTotal,
+                $pointsEarned,
+                $paymentMethod,
+                $status,
+                $promoId,
+                $totalDiscount,
+                $grand
+            );
                 $ins->execute();
                 $orderId = (int) $conn->insert_id;
             }
@@ -316,33 +411,85 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
-            // Record each food line's quantity, points spent, and cash subtotal in the same transaction as stock deduction.
-            $foodIns = $conn->prepare('INSERT INTO FoodOrderDetail (OrderID, FoodID, FoodStock, PointsPaid, SubTotal) VALUES (?, ?, ?, ?, ?)');
-            $stockUpd = $conn->prepare('UPDATE Food SET FoodQty = FoodQty - ? WHERE FoodID = ? AND FoodQty >= ?');
+            
+            // Record each food line and deduct stock from the selected cinema.
+            $foodIns = $conn->prepare(
+                'INSERT INTO FoodOrderDetail
+                (OrderID, FoodID, FoodStock, PointsPaid, SubTotal)
+                VALUES (?, ?, ?, ?, ?)'
+            );
+
+          $stockCheck = $conn->prepare('
+            SELECT FoodQty
+            FROM CinemaFood
+            WHERE CinemaID = ?
+            AND FoodID = ?
+            FOR UPDATE
+        ');
+
+            $stockUpd = $conn->prepare('
+                UPDATE CinemaFood
+                SET FoodQty = FoodQty - ?
+                WHERE CinemaID = ?
+                AND FoodID = ?
+                AND FoodQty >= ?
+            ');
+
             foreach ($foodLines as $line) {
                 $fid = (int) $line['food']['FoodID'];
                 $qty = (int) $line['qty'];
                 $pointsPaid = (int) $line['points_paid'];
                 $sub = (float) $line['sub'];
-                $stockUpd->bind_param('iii', $qty, $fid, $qty);
-                $stockUpd->execute();
-                if ($stockUpd->affected_rows !== 1) {
-                    throw new RuntimeException('Food stock changed. Please retry.');
+
+                // Lock and check the selected cinema's stock.
+                $stockCheck->bind_param('ii', $cinemaId, $fid);
+                $stockCheck->execute();
+
+                $stockRow = $stockCheck->get_result()->fetch_assoc();
+
+                if (!$stockRow || (int) $stockRow['FoodQty'] < $qty) {
+                    throw new RuntimeException(
+                        'Insufficient stock for ' . $line['food']['FoodName'] . '.'
+                    );
                 }
-                $foodIns->bind_param('iiiid', $orderId, $fid, $qty, $pointsPaid, $sub);
+
+                // Deduct the stock.
+               $stockUpd->bind_param(
+                    'iiii',
+                    $qty,
+                    $cinemaId,
+                    $fid,
+                    $qty
+                );
+
+                $stockUpd->execute();
+
+                if ($stockUpd->affected_rows !== 1) {
+                    throw new RuntimeException(
+                        'Food stock changed. Please retry.'
+                    );
+                }
+
+                // Save food order details.
+                $foodIns->bind_param(
+                    'iiiid',
+                    $orderId,
+                    $fid,
+                    $qty,
+                    $pointsPaid,
+                    $sub
+                );
                 $foodIns->execute();
             }
 
-            if ($foodPointsTotal > 0 || $pointsEarned > 0) {
-                $pts = $conn->prepare('UPDATE User SET PointsBalance = PointsBalance - ? + ?, TotalPoints = TotalPoints + ? WHERE UserID = ? AND (? = 0 OR PointsBalance >= ?)');
-                $pts->bind_param('iiiiii', $foodPointsTotal, $pointsEarned, $pointsEarned, $userId, $foodPointsTotal, $foodPointsTotal);
-                $pts->execute();
-                if ($pts->affected_rows !== 1) {
-                    $insufficientFoodPoints = true;
-                    throw new RuntimeException('Not enough loyalty points for the selected food.');
-                }
-                update_member_tier($conn, $userId);
-            }
+            $foodIns->close();
+            $stockCheck->close();
+            $stockUpd->close();
+
+            // If the order is a booking, clear any seat holds for this user and showtime.
+
+            
+               
 
             // If the order is a booking, clear any seat holds for this user and showtime. This ensures that the seats are no longer held after the order is completed.
             if ($booking) {
@@ -354,9 +501,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             // Commit the transaction and clear the session variables for the booking and food cart. Refresh the user session to reflect any changes in points or tier. Set a success message in the session and redirect to the bookings page.
             $conn->commit();
             if ($foodOnly) {
-                unset($_SESSION['food_only_checkout'], $_SESSION['food_cart'], $_SESSION['food_payment']);
+                unset(
+                    $_SESSION['food_only_checkout'],
+                    $_SESSION['food_cart'],
+                    $_SESSION['food_payment'],
+                    $_SESSION['food_cinema_id']
+                );
             } else {
-                unset($_SESSION['booking'], $_SESSION['food_cart'], $_SESSION['food_only_checkout'], $_SESSION['food_payment']);
+                unset(
+                    $_SESSION['booking'],
+                    $_SESSION['food_cart'],
+                    $_SESSION['food_only_checkout'],
+                    $_SESSION['food_payment']
+                );
             }
             refresh_user_session($conn);
             $foodPointsMessage = $foodPointsTotal > 0
@@ -365,9 +522,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             $_SESSION['flash_success'] = $foodOnly
                 ? 'Food order placed successfully. Loyalty points awarded: ' . $pointsEarned . '.' . $foodPointsMessage
                 : 'Payment successful. Loyalty points awarded: ' . $pointsEarned . '.' . $foodPointsMessage;
-            redirect('/customer/bookings.php');
-        } catch (Throwable $e) {
+                redirect('/customer/bookings.php');
+            } catch (Throwable $e) {
             $conn->rollback();
+
+            error_log('CHECKOUT ERROR: ' . $e->getMessage());
+
             if ($promoUnavailable) {
                 $errors[] = 'This promotion code was just used on your account. Please remove it or choose another code.';
             } elseif ($voucherUnavailable) {
@@ -380,6 +540,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                     : 'Food order could not be completed. Please check the available stock and try again.';
             }
         }
+        
     }
 }
 
@@ -399,6 +560,12 @@ require dirname(__DIR__) . '/includes/header.php';
         </ul>
     <?php else: ?>
         <h3>Food order</h3>
+            <p class="muted">
+                Cinema:
+                <?= h($booking ? $show['CinemaName'] : $selectedCinema['CinemaName']) ?>
+                —
+                <?= h($booking ? $show['Location'] : $selectedCinema['Location']) ?>
+            </p>
         <?php if ($foodLines): ?>
             <h4>Order details</h4>
             <ul>
@@ -426,7 +593,7 @@ require dirname(__DIR__) . '/includes/header.php';
             $pointsRequired = (int) $food['PointsRequired'];
             $selectedFoodPayment = $foodPaymentModes[$foodId] ?? 'cash';
             $selectedFoodQty = max(0, (int) ($foodQty[$food['FoodID']] ?? 0));
-            $availableFoodQty = max(0, (int) $food['FoodQty']);
+             $availableFoodQty = max(0, (int) $food['CinemaFoodQty']);
             ?>
             <div class="food-checkout-row">
                 <span class="food-checkout-description"><?= h($food['FoodName']) ?> (<?= h($food['FoodType']) ?>) · <?= money_rm((float) $food['FoodPrice']) ?> · stock <?= $availableFoodQty ?></span>
