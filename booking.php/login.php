@@ -44,7 +44,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <div class="card auth-card">
     <h2>Welcome back</h2>
-    <p class="muted">Staff: admin@cinema.com / admin123<br>Customer: alex@cinema.com / customer123</p>
+    
     <?php foreach ($errors as $error): ?>
         <div class="alert alert-error"><?= h($error) ?></div>
     <?php endforeach; ?>
