@@ -54,6 +54,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($item['FoodPrice'] === '' || (float) $item['FoodPrice'] < 0) {
         $errors['FoodPrice'] = 'Price cannot be empty or negative.';
     }
+    $pointsRequired = filter_var($item['PointsRequired'], FILTER_VALIDATE_INT, [
+        'options' => ['min_range' => 0],
+    ]);
+    if ($pointsRequired === false) {
+        $errors['PointsRequired'] = 'Points required must be a non-negative whole number.';
+    }
     if ($item['ExpiryDate'] !== '') {
         // Expiry is optional, but a supplied date must be a real calendar date and not in the past.
         $expiryDate = DateTimeImmutable::createFromFormat('!Y-m-d', $item['ExpiryDate']);
@@ -67,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$errors) {
         $qty = (int) $item['FoodQty'];
         $price = (float) $item['FoodPrice'];
-        $points = (int) $item['PointsRequired'];
+        $points = (int) $pointsRequired;
         // Store an empty expiry as SQL NULL so items without a tracked expiry remain valid.
         $expiry = $item['ExpiryDate'] !== '' ? $item['ExpiryDate'] : null;
         if ($id > 0) {
@@ -139,6 +145,7 @@ require dirname(__DIR__) . '/includes/header.php';
             <div>
                 <label>Points Required</label>
                 <input type="number" min="0" name="PointsRequired" value="<?= h((string) $item['PointsRequired']) ?>">
+                <?php if (isset($errors['PointsRequired'])): ?><div class="field-error"><?= h($errors['PointsRequired']) ?></div><?php endif; ?>
             </div>
         </div>
         <div class="form-actions">
