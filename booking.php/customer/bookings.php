@@ -142,18 +142,33 @@ require dirname(__DIR__) . '/includes/header.php';
                 <td><?= h($o['PaymentStatus']) ?></td>
                 <td><?= money_rm((float) $o['TotalAmount']) ?></td>
                 <td>
-                    <?php if ($o['PaymentStatus'] === 'Pending' && $o['ShowtimeID']): ?>
-                        <a class="btn btn-link" href="<?= h(APP_BASE) ?>/customer/seats.php?showtime=<?= (int) $o['ShowtimeID'] ?>&order=<?= (int) $o['OrderID'] ?>">Change seats</a>
-                    <?php endif; ?>
-                    <?php if (in_array($o['PaymentStatus'], ['Pending', 'Paid'], true)): ?>
-                        <form method="post" style="display:inline" onsubmit="return confirm('Cancel this booking?');">
-                            <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
-                            <input type="hidden" name="action" value="cancel">
-                            <input type="hidden" name="order_id" value="<?= (int) $o['OrderID'] ?>">
-                            <button class="btn btn-danger" type="submit">Cancel</button>
-                        </form>
-                    <?php endif; ?>
-                </td>
+                <?php if ($o['PaymentStatus'] === 'Paid'): ?>
+                    <a class="btn btn-primary"
+                    href="<?= h(APP_BASE) ?>/customer/receipt.php?order=<?= (int) $o['OrderID'] ?>">
+                        View Receipt
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($o['PaymentStatus'] === 'Pending' && $o['ShowtimeID']): ?>
+                    <a class="btn btn-link"
+                    href="<?= h(APP_BASE) ?>/customer/seats.php?showtime=<?= (int) $o['ShowtimeID'] ?>&order=<?= (int) $o['OrderID'] ?>">
+                        Change seats
+                    </a>
+                <?php endif; ?>
+
+                <?php if (in_array($o['PaymentStatus'], ['Pending', 'Paid'], true)): ?>
+                    <form method="post" style="display:inline"
+                        onsubmit="return confirm('Cancel this booking?');">
+                        <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
+                        <input type="hidden" name="action" value="cancel">
+                        <input type="hidden" name="order_id" value="<?= (int) $o['OrderID'] ?>">
+                        <button type="submit" class="btn"
+                        style="width: 120px; background: transparent; color: #dc3545; border: 1px solid #dc3545;">
+                        Cancel
+                        </button>
+                    </form>
+                <?php endif; ?>
+            </td>
             </tr>
         <?php endforeach; ?>
         </tbody>
