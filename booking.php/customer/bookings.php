@@ -67,15 +67,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
             $foodOrders = $foodResult->fetch_all(MYSQLI_ASSOC);
             $foodResult->free();
             $foodStmt->close();
-            $restock = $conn->prepare('UPDATE Food SET FoodQty = FoodQty + ? WHERE FoodID = ?');
-            foreach ($foodOrders as $foodOrder) {
-                $foodId = (int) $foodOrder['FoodID'];
-                $foodQty = (int) $foodOrder['FoodStock'];
-                $restock->bind_param('ii', $foodQty, $foodId);
-                $restock->execute();
-            }
-            $restock->close();
+            $cinemaId = (int) ($order['CinemaID'] ?? 0);
 
+            if ($foodOrders && $cinemaId <= 0) {
+                throw new RuntimeException(
+                    'Cannot cancel this order because its cinema information is missing. Please contact staff.'
+                );
+            }
+
+            if ($cinemaId > 0 && $foodOrders) {
+                $restock = $conn->prepare('
+                    UPDATE CinemaFood
+                    SET FoodQty = FoodQty + ?
+                    WHERE CinemaID = ? AND FoodID = ?
+                ');
+
+                foreach ($foodOrders as $foodOrder) {
+                    $foodId = (int) $foodOrder['FoodID'];
+                    $foodQty = (int) $foodOrder['FoodStock'];
+
+                    $restock->bind_param('iii', $foodQty, $cinemaId, $foodId);
+                    $restock->execute();
+
+                    if ($restock->affected_rows !== 1) {
+                        throw new RuntimeException('Could not restore food stock for this cinema.');
+                    }
+                }
+
+                $restock->close();
+            }
             $pointsEarned = (int) $order['PointsEarned'];
             $pointsUsed = (int) $order['PointsUsed'];
             if ($pointsEarned > 0 || $pointsUsed > 0) {
@@ -106,17 +126,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
 // Keep ticket rows for booking history; seat availability is derived from the order's status.
 // LEFT JOINs keep food-only orders visible even though they have no tickets.
 $stmt = $conn->prepare("
-    SELECT o.*, GROUP_CONCAT(CONCAT(t.SeatNumber, ' (', t.TicketType, ')') SEPARATOR ', ') AS seats,
-           m.MovieName, s.ShowDate, s.StartTime, s.ShowtimeID, h.HallType
+   SELECT o.*,
+       GROUP_CONCAT(
+           CONCAT(t.SeatNumber, ' (', t.TicketType, ')')
+           SEPARATOR ', '
+       ) AS seats,
+       m.MovieName,
+       s.ShowDate,
+       s.StartTime,
+       s.ShowtimeID,
+       h.HallType,
+       c.CinemaName
     FROM `Order` o
     LEFT JOIN Ticket t ON t.OrderID = o.OrderID
     LEFT JOIN Showtime s ON s.ShowtimeID = t.ShowtimeID
     LEFT JOIN Movie m ON m.MovieID = s.MovieID
     LEFT JOIN Hall h ON h.HallID = s.HallID
+    LEFT JOIN Cinema c ON c.CinemaID = o.CinemaID
     WHERE o.UserID = ?
     GROUP BY o.OrderID
     ORDER BY o.OrderID DESC
 ");
+
 $stmt->bind_param('i', $userId);
 $stmt->execute();
 $orders = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
@@ -129,12 +160,23 @@ require dirname(__DIR__) . '/includes/header.php';
     <!-- The bookings page displays a table of the user's past and upcoming bookings, including order ID, movie name, showtime details, hall type, selected seats, payment status, total amount, and available actions. Users can change seats for pending bookings or cancel bookings that are still pending or paid. -->
     <table>
         <thead>
-        <tr><th>Order</th><th>Movie</th><th>Showtime</th><th>Hall type</th><th>Seats</th><th>Status</th><th>Total</th><th>Actions</th></tr>
+        <tr>
+            <th>Order</th>
+            <th>Cinema</th>
+            <th>Movie</th>
+            <th>Showtime</th>
+            <th>Hall type</th>
+            <th>Seats</th>
+            <th>Status</th>
+            <th>Total</th>
+            <th>Actions</th>
+        </tr>
         </thead>
         <tbody>
         <?php foreach ($orders as $o): ?>
             <tr>
                 <td>#<?= (int) $o['OrderID'] ?></td>
+                <td><?= h($o['CinemaName'] ?? '-') ?></td>
                 <td><?= h($o['MovieName'] ?? 'Food only') ?></td>
                 <td><?= h($o['ShowDate'] ? ($o['ShowDate'] . ' ' . substr((string) $o['StartTime'], 0, 5)) : '-') ?></td>
                 <td><?= h($o['HallType'] ?? '-') ?></td>
