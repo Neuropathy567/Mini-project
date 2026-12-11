@@ -22,6 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $_SESSION['food_cart'] = $quantities;
+    $_SESSION['food_payment'] = [];
     $_SESSION['food_only_checkout'] = true;
     redirect('/customer/checkout.php');
 }
@@ -82,13 +83,17 @@ require dirname(__DIR__) . '/includes/header.php';
             ?>
             <article class="food-card">
                 <div class="body">
-                    <!-- Each food card displays the food name, category, price, stock status (Low Stock or Available), and an input field for the customer to specify the desired quantity. The quantity input is limited to the available stock. -->
+                    <!-- Food cards show cash price, stock, and any points redemption value configured by staff. -->
                     <h3><?= h($item['FoodName']) ?></h3>
                     <p class="muted"><?= h($item['FoodType']) ?> · <?= money_rm((float) $item['FoodPrice']) ?></p>
+                    <?php if ((int) $item['PointsRequired'] > 0): ?>
+                        <p class="muted">Also redeem for <?= (int) $item['PointsRequired'] ?> points each at checkout.</p>
+                    <?php endif; ?>
                     <span class="badge <?= $low ? 'badge-warn' : 'badge-ok' ?>"><?= $low ? 'Low Stock' : 'Available' ?></span>
-                    <p></p>
-                    <label for="food-<?= (int) $item['FoodID'] ?>">Quantity</label>
-                    <input id="food-<?= (int) $item['FoodID'] ?>" type="number" min="0" max="<?= (int) $item['FoodQty'] ?>" name="food_qty[<?= (int) $item['FoodID'] ?>]" value="<?= (int) ($_SESSION['food_cart'][$item['FoodID']] ?? 0) ?>">
+                    <div class="food-card-quantity">
+                        <label for="food-<?= (int) $item['FoodID'] ?>">Quantity</label>
+                        <input id="food-<?= (int) $item['FoodID'] ?>" type="number" min="0" max="<?= (int) $item['FoodQty'] ?>" name="food_qty[<?= (int) $item['FoodID'] ?>]" value="<?= (int) ($_SESSION['food_cart'][$item['FoodID']] ?? 0) ?>">
+                    </div>
                 </div>
             </article>
         <?php endforeach; ?>

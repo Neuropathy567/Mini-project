@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/includes/db_connect.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/includes/movie_helpers.php';
 require_staff();
 
 $genres = ['Action', 'Horror', 'Fantasy', 'Comedy', 'Drama', 'Romance'];
@@ -16,6 +17,7 @@ $movie = [
     'ReleaseDate' => '',
     'Description' => '',
     'PosterUrl' => '',
+    'TrailerUrl' => '',
     'Status' => 'Now Showing',
 ];
 if ($id > 0) {
@@ -42,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $movie['ReleaseDate'] = (string) ($_POST['ReleaseDate'] ?? '');
     $movie['Description'] = trim((string) ($_POST['Description'] ?? ''));
     $posterUrl = trim((string) ($_POST['PosterUrl'] ?? ''));
+    $trailerUrl = trim((string) ($_POST['TrailerUrl'] ?? ''));
     $movie['Status'] = (string) ($_POST['Status'] ?? 'Now Showing');
 
     // Validate the poster file upload if a file was submitted. Check for upload errors, validate the MIME type against allowed image types, and ensure the file size is within limits. If valid, move the uploaded file to the designated directory and generate a URL for it. If any validation fails, set an error message in the $errors array.
@@ -92,6 +95,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $movie['PosterUrl'] = $posterUrl;
 
+    if ($trailerUrl !== '' && (strlen($trailerUrl) > 500 || youtube_trailer_embed_url($trailerUrl) === null)) {
+        $errors['TrailerUrl'] = 'Enter a valid HTTPS YouTube trailer URL or keep this field empty.';
+    }
+    $movie['TrailerUrl'] = $trailerUrl;
+
     if ($movie['MovieName'] === '') {
         $errors['MovieName'] = 'Movie title cannot be empty.';
     }
@@ -123,13 +131,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Keep the database nullable for movies that have no announced release date.
         $release = $movie['ReleaseDate'] !== '' ? $movie['ReleaseDate'] : null;
         if ($id > 0) {
-            $stmt = $conn->prepare('UPDATE Movie SET MovieName=?, MovieType=?, MovieDuration=?, MovieLanguage=?, Rating=?, ReleaseDate=?, Description=?, PosterUrl=?, Status=? WHERE MovieID=?');
-            $stmt->bind_param('ssissssssi', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $movie['Status'], $id);
+            $trailer = $movie['TrailerUrl'] !== '' ? $movie['TrailerUrl'] : null;
+            $stmt = $conn->prepare('UPDATE Movie SET MovieName=?, MovieType=?, MovieDuration=?, MovieLanguage=?, Rating=?, ReleaseDate=?, Description=?, PosterUrl=?, TrailerUrl=?, Status=? WHERE MovieID=?');
+            $stmt->bind_param('ssisssssssi', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $trailer, $movie['Status'], $id);
             $stmt->execute();
             $_SESSION['flash_success'] = 'Movie updated.';
         } else {
-            $stmt = $conn->prepare('INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, PosterUrl, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
-            $stmt->bind_param('ssissssss', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $movie['Status']);
+            $trailer = $movie['TrailerUrl'] !== '' ? $movie['TrailerUrl'] : null;
+            $stmt = $conn->prepare('INSERT INTO Movie (MovieName, MovieType, MovieDuration, MovieLanguage, Rating, ReleaseDate, Description, PosterUrl, TrailerUrl, Status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->bind_param('ssisssssss', $movie['MovieName'], $movie['MovieType'], $duration, $movie['MovieLanguage'], $movie['Rating'], $release, $movie['Description'], $movie['PosterUrl'], $trailer, $movie['Status']);
             $stmt->execute();
             $_SESSION['flash_success'] = 'Movie added.';
         }
@@ -211,6 +221,12 @@ require dirname(__DIR__) . '/includes/header.php';
                 <input type="text" name="PosterUrl" placeholder="https://example.com/movie-poster.jpg" value="<?= h((string) $movie['PosterUrl']) ?>">
                 <?php if (isset($errors['PosterUrl'])): ?><div class="field-error"><?= h($errors['PosterUrl']) ?></div><?php endif; ?>
                 <p class="muted">Upload an image or enter an image URL.</p>
+            </div>
+            <div style="grid-column:1/-1">
+                <label>Trailer URL</label>
+                <input type="text" name="TrailerUrl" placeholder="https://www.youtube.com/watch?v=..." value="<?= h((string) $movie['TrailerUrl']) ?>">
+                <?php if (isset($errors['TrailerUrl'])): ?><div class="field-error"><?= h($errors['TrailerUrl']) ?></div><?php endif; ?>
+                <p class="muted">Enter a YouTube trailer link. It will be embedded below the poster for customers.</p>
             </div>
             <div style="grid-column:1/-1">
                 <label>Description</label>

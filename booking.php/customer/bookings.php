@@ -6,7 +6,7 @@ require_login();
 
 $userId = (int) current_user()['UserID'];
 
-// Handle booking cancellation requests submitted via POST. The cancellation process checks if the order exists, verifies its status, and ensures that past screenings cannot be cancelled. If the cancellation is valid, the order's payment status is updated to 'Cancelled', any seat holds are released, and any earned points are deducted from the user's account. The transaction is committed, and a success message is set in the session. If any errors occur during the process, the transaction is rolled back, and an error message is displayed.
+// Handle booking cancellation requests by preserving the order history, freeing seats and food stock, refunding points spent on food, and removing earned points.
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cancel') {
     csrf_verify();
     $orderId = (int) ($_POST['order_id'] ?? 0);
@@ -15,7 +15,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         $stmt = $conn->prepare("SELECT * FROM `Order` WHERE OrderID = ? AND UserID = ?");
         $stmt->bind_param('ii', $orderId, $userId);
         $stmt->execute();
-        $order = $stmt->get_result()->fetch_assoc();
+        $orderResult = $stmt->get_result();
+        $order = $orderResult->fetch_assoc();
+        $orderResult->free();
+        $stmt->close();
         if (!$order) {
             throw new RuntimeException('Booking not found.');
         }
@@ -29,7 +32,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         ");
         $tstmt->bind_param('i', $orderId);
         $tstmt->execute();
-        $tickets = $tstmt->get_result()->fetch_all(MYSQLI_ASSOC);
+        $ticketResult = $tstmt->get_result();
+        $tickets = $ticketResult->fetch_all(MYSQLI_ASSOC);
+        $ticketResult->free();
+        $tstmt->close();
         // Check every seat in the order before changing its payment status.
         foreach ($tickets as $ticket) {
             $when = strtotime($ticket['ShowDate'] . ' ' . $ticket['StartTime']);
@@ -37,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
                 throw new RuntimeException('Past screenings cannot be cancelled.');
             }
         }
-        // Update the order's payment status to 'Cancelled' and release any seat holds associated with the order. If the order had earned points, deduct those points from the user's account and update their membership tier accordingly. The transaction is committed, and a success message is set in the session.
+        // Cancel only once so stock and points are adjusted at most once.
         $status = 'Cancelled';
         $upd = $conn->prepare("UPDATE `Order` SET PaymentStatus=? WHERE OrderID=? AND UserID=? AND PaymentStatus IN ('Pending', 'Paid')");
         $upd->bind_param('sii', $status, $orderId, $userId);
@@ -45,22 +51,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'cance
         if ($upd->affected_rows !== 1) {
             throw new RuntimeException('This booking has already been cancelled or cannot be cancelled.');
         }
+        $upd->close();
         $releaseHold = $conn->prepare('DELETE FROM SeatHold WHERE ShowtimeID=? AND SeatNumber=? AND UserID=?');
         foreach ($tickets as $ticket) {
             $releaseHold->bind_param('isi', $ticket['ShowtimeID'], $ticket['SeatNumber'], $userId);
             $releaseHold->execute();
         }
-        if ((int) $order['PointsEarned'] > 0 && $order['PaymentStatus'] === 'Paid') {
-            $pts = (int) $order['PointsEarned'];
-            $adj = $conn->prepare('UPDATE User SET PointsBalance = GREATEST(0, PointsBalance - ?), TotalPoints = GREATEST(0, TotalPoints - ?) WHERE UserID = ?');
-            $adj->bind_param('iii', $pts, $pts, $userId);
-            $adj->execute();
-            update_member_tier($conn, $userId);
+        $releaseHold->close();
+        // If the booking was paid, restock food items and adjust points balance.
+        if ($order['PaymentStatus'] === 'Paid') {
+            $foodStmt = $conn->prepare('SELECT FoodID, FoodStock FROM FoodOrderDetail WHERE OrderID = ?');
+            $foodStmt->bind_param('i', $orderId);
+            $foodStmt->execute();
+            $foodResult = $foodStmt->get_result();
+            $foodOrders = $foodResult->fetch_all(MYSQLI_ASSOC);
+            $foodResult->free();
+            $foodStmt->close();
+            $restock = $conn->prepare('UPDATE Food SET FoodQty = FoodQty + ? WHERE FoodID = ?');
+            foreach ($foodOrders as $foodOrder) {
+                $foodId = (int) $foodOrder['FoodID'];
+                $foodQty = (int) $foodOrder['FoodStock'];
+                $restock->bind_param('ii', $foodQty, $foodId);
+                $restock->execute();
+            }
+            $restock->close();
+
+            $pointsEarned = (int) $order['PointsEarned'];
+            $pointsUsed = (int) $order['PointsUsed'];
+            if ($pointsEarned > 0 || $pointsUsed > 0) {
+                // Refund restores points spent on food and removes all points earned by the
+                // cancelled order, even if that makes the available balance negative.
+                $adj = $conn->prepare('UPDATE User SET PointsBalance = PointsBalance - ? + ?, TotalPoints = TotalPoints - ? WHERE UserID = ?');
+                $adj->bind_param('iiii', $pointsEarned, $pointsUsed, $pointsEarned, $userId);
+                $adj->execute();
+                $adj->close();
+                update_member_tier($conn, $userId);
+            }
         }
         $conn->commit();
+        refresh_user_session($conn);
         $_SESSION['flash_success'] = 'Booking cancelled.';
     } catch (Throwable $e) {
-        $conn->rollback();
+        try {
+            $conn->rollback();
+        } catch (Throwable $rollbackError) {
+            $_SESSION['flash_error'] = $e->getMessage();
+            redirect('/customer/bookings.php');
+        }
         $_SESSION['flash_error'] = $e->getMessage();
     }
     redirect('/customer/bookings.php');

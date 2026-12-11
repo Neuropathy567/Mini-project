@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/includes/db_connect.php';
 require_once dirname(__DIR__) . '/includes/auth.php';
+require_once dirname(__DIR__) . '/includes/movie_helpers.php';
 
 $movieId = (int) ($_GET['movie'] ?? 0);
 $hallType = trim((string) ($_GET['hall_type'] ?? ''));
@@ -13,6 +14,9 @@ if (!$movie) {
     $_SESSION['flash_error'] = 'Movie not found.';
     redirect('/index.php');
 }
+$trailerEmbedUrl = !empty($movie['TrailerUrl'])
+    ? youtube_trailer_embed_url((string) $movie['TrailerUrl'])
+    : null;
 
 // An empty hall type shows all upcoming screenings; a selected type is matched exactly.
 $stmt = $conn->prepare("
@@ -39,6 +43,17 @@ require dirname(__DIR__) . '/includes/header.php';
 <div class="card">
     <?php if (!empty($movie['PosterUrl'])): ?>
         <img class="movie-detail-poster" src="<?= h((string) $movie['PosterUrl']) ?>" alt="<?= h($movie['MovieName']) ?> poster">
+    <?php endif; ?>
+    <?php if ($trailerEmbedUrl !== null): ?>
+        <div class="movie-trailer">
+            <iframe
+                src="<?= h($trailerEmbedUrl) ?>"
+                title="<?= h($movie['MovieName']) ?> trailer"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen
+            ></iframe>
+        </div>
     <?php endif; ?>
     <p><?= h($movie['Description']) ?></p>
     <p class="muted"><?= h($movie['MovieType']) ?> · <?= (int) $movie['MovieDuration'] ?> min · <?= h($movie['MovieLanguage']) ?> · <?= h($movie['Rating']) ?></p>

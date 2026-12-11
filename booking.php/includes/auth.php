@@ -45,7 +45,10 @@ function require_login(): void
     $stmt = $conn->prepare('SELECT MembershipStatus FROM User WHERE UserID = ?');
     $stmt->bind_param('i', $userId);
     $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
+    $result = $stmt->get_result();
+    $user = $result->fetch_assoc();
+    $result->free();
+    $stmt->close();
     if (!$user || $user['MembershipStatus'] !== 'Active') {
         $_SESSION = [];
         session_regenerate_id(true);
@@ -90,7 +93,10 @@ function refresh_user_session(mysqli $conn): void
     $stmt = $conn->prepare('SELECT UserID, UserName, UserEmail, UserRole, TierID, PointsBalance, TotalPoints FROM User WHERE UserID = ?');
     $stmt->bind_param('i', $id);
     $stmt->execute();
-    $user = $stmt->get_result()->fetch_assoc();
+    $result = $stmt->get_result();
+    $user = $result->fetch_assoc();
+    $result->free();
+    $stmt->close();
     if ($user) {
         login_user($user);
     }
@@ -130,14 +136,28 @@ function update_member_tier(mysqli $conn, int $userId): void
     $stmt = $conn->prepare('SELECT TotalPoints FROM User WHERE UserID = ?');
     $stmt->bind_param('i', $userId);
     $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
+    $result = $stmt->get_result();
+    $row = $result->fetch_assoc();
+    $result->free();
+    $stmt->close();
     $points = (int) ($row['TotalPoints'] ?? 0);
 
     // Choose the highest tier threshold reached by the member's lifetime points.
     $tierStmt = $conn->prepare('SELECT TierID FROM UserTier WHERE RequiredPoints <= ? ORDER BY RequiredPoints DESC LIMIT 1');
     $tierStmt->bind_param('i', $points);
     $tierStmt->execute();
-    $tier = $tierStmt->get_result()->fetch_assoc();
+    $tierResult = $tierStmt->get_result();
+    $tier = $tierResult->fetch_assoc();
+    $tierResult->free();
+    $tierStmt->close();
+    if (!$tier) {
+        $lowestTierStmt = $conn->prepare('SELECT TierID FROM UserTier ORDER BY RequiredPoints ASC LIMIT 1');
+        $lowestTierStmt->execute();
+        $lowestTierResult = $lowestTierStmt->get_result();
+        $tier = $lowestTierResult->fetch_assoc();
+        $lowestTierResult->free();
+        $lowestTierStmt->close();
+    }
     if ($tier) {
         $tierId = (int) $tier['TierID'];
         $upd = $conn->prepare('UPDATE User SET TierID = ? WHERE UserID = ?');

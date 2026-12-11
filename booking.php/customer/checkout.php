@@ -39,24 +39,60 @@ $errors = [];
 $promoCode = trim((string) ($_POST['promo'] ?? ''));
 $voucherRedemptionId = (int) ($_POST['VoucherRedemptionID'] ?? 0);
 $foodQty = (array) ($_POST['food_qty'] ?? $_SESSION['food_cart'] ?? []);
+$foodPaymentSelection = (array) ($_POST['food_payment'] ?? $_SESSION['food_payment'] ?? []);
 $paymentMethod = (string) ($_POST['PaymentMethod'] ?? 'E-wallet');
 $promo = null;
 $discount = 0.0;
 $voucherDiscount = 0.0;
 $foodTotal = 0.0;
+$foodPointsTotal = 0;
+$pointsBalance = (int) current_user()['PointsBalance'];
 $foodLines = [];
+$foodPaymentModes = [];
 
+// Validate food quantities and payment modes, and calculate the food subtotal and points required. The food payment modes are stored in the session so they can be reused if the form is reloaded due to validation errors.
 foreach ($foodItems as $food) {
+    $foodId = (int) $food['FoodID'];
     $qty = max(0, (int) ($foodQty[$food['FoodID']] ?? 0));
+    $requestedMode = $foodPaymentSelection[$foodId] ?? 'cash';
+    $paymentMode = is_string($requestedMode) ? $requestedMode : '';
+    if (!in_array($paymentMode, ['cash', 'points'], true)) {
+        if ($qty > 0) {
+            $errors[] = 'Select a valid payment option for ' . $food['FoodName'] . '.';
+        }
+        $paymentMode = 'cash';
+    }
+
+    $pointsRequired = (int) $food['PointsRequired'];
+    if ($paymentMode === 'points' && $pointsRequired <= 0) {
+        if ($qty > 0) {
+            $errors[] = $food['FoodName'] . ' cannot be redeemed with points.';
+        }
+        $paymentMode = 'cash';
+    }
+    $foodPaymentModes[$foodId] = $paymentMode;
+
     if ($qty > 0) {
         if ($qty > (int) $food['FoodQty']) {
             $errors[] = $food['FoodName'] . ' does not have enough stock.';
             continue;
         }
-        $sub = $qty * (float) $food['FoodPrice'];
+        $pointsPaid = $paymentMode === 'points' ? $qty * $pointsRequired : 0;
+        $sub = $paymentMode === 'cash' ? $qty * (float) $food['FoodPrice'] : 0.0;
+        $foodPointsTotal += $pointsPaid;
         $foodTotal += $sub;
-        $foodLines[] = ['food' => $food, 'qty' => $qty, 'sub' => $sub];
+        $foodLines[] = [
+            'food' => $food,
+            'qty' => $qty,
+            'sub' => $sub,
+            'points_paid' => $pointsPaid,
+            'payment_mode' => $paymentMode,
+        ];
     }
+}
+$_SESSION['food_payment'] = $foodPaymentModes;
+if ($foodPointsTotal > 0 && $foodPointsTotal > $pointsBalance) {
+    $errors[] = 'Not enough loyalty points for the selected food. You have ' . $pointsBalance . ' points available.';
 }
 if ($foodOnly && !$foodLines && !$errors) {
     $errors[] = 'Choose at least one available food item to order.';
@@ -81,10 +117,15 @@ if ($promoCode !== '') {
             $promo = null;
         } else {
             $base = $ticketSubtotal + $foodTotal;
-            $discount = $promo['DiscountType'] === 'percent'
-                ? round($base * ((float) $promo['DiscountValue'] / 100), 2)
-                : (float) $promo['DiscountValue'];
-            $discount = min($discount, $base);
+            if ($base <= 0) {
+                $errors[] = 'Promotion codes require an order with a cash subtotal.';
+                $promo = null;
+            } else {
+                $discount = $promo['DiscountType'] === 'percent'
+                    ? round($base * ((float) $promo['DiscountValue'] / 100), 2)
+                    : (float) $promo['DiscountValue'];
+                $discount = min($discount, $base);
+            }
         }
     }
 }
@@ -155,6 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
         $conn->begin_transaction();
         $voucherUnavailable = false;
         $promoUnavailable = false;
+        $insufficientFoodPoints = false;
         try {
             if ($voucherRedemptionId > 0) {
                 // Lock the redemption before payment and mark it used in the same transaction as the order.
@@ -179,13 +221,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             $userLockStmt->execute();
             $userLockStmt->get_result()->fetch_assoc();
 
-            $tierStmt = $conn->prepare('SELECT t.GetPointRate FROM User u JOIN UserTier t ON t.TierID = u.TierID WHERE u.UserID = ?');
-            $tierStmt->bind_param('i', $userId);
-            $tierStmt->execute();
-            $rate = (float) ($tierStmt->get_result()->fetch_assoc()['GetPointRate'] ?? 1);
-            $pointsEarned = (int) floor($ticketSubtotal * $rate);
+            $memberStmt = $conn->prepare('SELECT u.PointsBalance, t.GetPointRate FROM User u JOIN UserTier t ON t.TierID = u.TierID WHERE u.UserID = ?');
+            $memberStmt->bind_param('i', $userId);
+            $memberStmt->execute();
+            $member = $memberStmt->get_result()->fetch_assoc();
+            if (!$member) {
+                throw new RuntimeException('Customer account could not be found.');
+            }
+            if ($foodPointsTotal > 0 && $foodPointsTotal > (int) $member['PointsBalance']) {
+                $insufficientFoodPoints = true;
+                throw new RuntimeException('Not enough loyalty points for the selected food.');
+            }
+            $rate = (float) $member['GetPointRate'];
+            // Earn points from cash-paid tickets and food. Points-paid food is excluded
+            // because only the cash purchase amount can earn loyalty points.
+            $eligiblePurchaseSubtotal = $ticketSubtotal + $foodTotal;
+            $pointsEarned = (int) floor($eligiblePurchaseSubtotal * $rate);
             $promoId = $promo ? (int) $promo['PromoID'] : 0;
-            $zeroPointsUsed = 0;
             $editOrder = $editingOrderId;
 
             // Check if the promo code has already been used by this account in another order. If so, mark it as unavailable and throw an exception to rollback the transaction.
@@ -233,13 +285,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 $del->execute();
                 $upd = $conn->prepare('UPDATE `Order` SET PointsUsed=?, PointsEarned=?, PaymentMethod=?, PaymentStatus=?, PromoID=NULLIF(?,0), DiscountAmount=?, TotalAmount=? WHERE OrderID=? AND UserID=? AND PaymentStatus="Pending"');
                 $status = 'Paid';
-                $upd->bind_param('issiiddii', $zeroPointsUsed, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand, $editOrder, $userId);
+                $upd->bind_param('issiiddii', $foodPointsTotal, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand, $editOrder, $userId);
                 $upd->execute();
                 $orderId = $editOrder;
             } else {
                 $ins = $conn->prepare('INSERT INTO `Order` (UserID, PointsUsed, PointsEarned, PaymentMethod, PaymentStatus, PromoID, DiscountAmount, TotalAmount) VALUES (?, ?, ?, ?, ?, NULLIF(?,0), ?, ?)');
                 $status = 'Paid';
-                $ins->bind_param('iiissidd', $userId, $zeroPointsUsed, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand);
+                $ins->bind_param('iiissidd', $userId, $foodPointsTotal, $pointsEarned, $paymentMethod, $status, $promoId, $totalDiscount, $grand);
                 $ins->execute();
                 $orderId = (int) $conn->insert_id;
             }
@@ -264,26 +316,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 }
             }
 
-            // Insert food order details for the order if there are any selected food items. Each food order detail is associated with the order ID, food ID, quantity, and subtotal. If any food item is no longer available, an exception is thrown to rollback the transaction.
-            $foodIns = $conn->prepare('INSERT INTO FoodOrderDetail (OrderID, FoodID, FoodStock, PointsPaid, SubTotal) VALUES (?, ?, ?, 0, ?)');
+            // Record each food line's quantity, points spent, and cash subtotal in the same transaction as stock deduction.
+            $foodIns = $conn->prepare('INSERT INTO FoodOrderDetail (OrderID, FoodID, FoodStock, PointsPaid, SubTotal) VALUES (?, ?, ?, ?, ?)');
             $stockUpd = $conn->prepare('UPDATE Food SET FoodQty = FoodQty - ? WHERE FoodID = ? AND FoodQty >= ?');
             foreach ($foodLines as $line) {
                 $fid = (int) $line['food']['FoodID'];
                 $qty = (int) $line['qty'];
+                $pointsPaid = (int) $line['points_paid'];
                 $sub = (float) $line['sub'];
                 $stockUpd->bind_param('iii', $qty, $fid, $qty);
                 $stockUpd->execute();
                 if ($stockUpd->affected_rows !== 1) {
                     throw new RuntimeException('Food stock changed. Please retry.');
                 }
-                $foodIns->bind_param('iiid', $orderId, $fid, $qty, $sub);
+                $foodIns->bind_param('iiiid', $orderId, $fid, $qty, $pointsPaid, $sub);
                 $foodIns->execute();
             }
 
-            $pts = $conn->prepare('UPDATE User SET PointsBalance = PointsBalance + ?, TotalPoints = TotalPoints + ? WHERE UserID = ?');
-            $pts->bind_param('iii', $pointsEarned, $pointsEarned, $userId);
-            $pts->execute();
-            update_member_tier($conn, $userId);
+            if ($foodPointsTotal > 0 || $pointsEarned > 0) {
+                $pts = $conn->prepare('UPDATE User SET PointsBalance = PointsBalance - ? + ?, TotalPoints = TotalPoints + ? WHERE UserID = ? AND (? = 0 OR PointsBalance >= ?)');
+                $pts->bind_param('iiiiii', $foodPointsTotal, $pointsEarned, $pointsEarned, $userId, $foodPointsTotal, $foodPointsTotal);
+                $pts->execute();
+                if ($pts->affected_rows !== 1) {
+                    $insufficientFoodPoints = true;
+                    throw new RuntimeException('Not enough loyalty points for the selected food.');
+                }
+                update_member_tier($conn, $userId);
+            }
 
             // If the order is a booking, clear any seat holds for this user and showtime. This ensures that the seats are no longer held after the order is completed.
             if ($booking) {
@@ -295,14 +354,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
             // Commit the transaction and clear the session variables for the booking and food cart. Refresh the user session to reflect any changes in points or tier. Set a success message in the session and redirect to the bookings page.
             $conn->commit();
             if ($foodOnly) {
-                unset($_SESSION['food_only_checkout'], $_SESSION['food_cart']);
+                unset($_SESSION['food_only_checkout'], $_SESSION['food_cart'], $_SESSION['food_payment']);
             } else {
-                unset($_SESSION['booking'], $_SESSION['food_cart'], $_SESSION['food_only_checkout']);
+                unset($_SESSION['booking'], $_SESSION['food_cart'], $_SESSION['food_only_checkout'], $_SESSION['food_payment']);
             }
             refresh_user_session($conn);
+            $foodPointsMessage = $foodPointsTotal > 0
+                ? ' Food redeemed with ' . $foodPointsTotal . ' points.'
+                : '';
             $_SESSION['flash_success'] = $foodOnly
-                ? 'Food order placed successfully.'
-                : 'Payment successful. Loyalty points awarded: ' . $pointsEarned;
+                ? 'Food order placed successfully. Loyalty points awarded: ' . $pointsEarned . '.' . $foodPointsMessage
+                : 'Payment successful. Loyalty points awarded: ' . $pointsEarned . '.' . $foodPointsMessage;
             redirect('/customer/bookings.php');
         } catch (Throwable $e) {
             $conn->rollback();
@@ -310,6 +372,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['pay']) && !$errors) {
                 $errors[] = 'This promotion code was just used on your account. Please remove it or choose another code.';
             } elseif ($voucherUnavailable) {
                 $errors[] = 'The selected voucher was just used or is no longer available. Please choose another voucher.';
+            } elseif ($insufficientFoodPoints) {
+                $errors[] = 'Not enough loyalty points for the selected food. Please adjust the payment option or quantity.';
             } else {
                 $errors[] = $booking
                     ? 'Booking could not be completed. A selected seat may have just been taken.'
@@ -339,7 +403,12 @@ require dirname(__DIR__) . '/includes/header.php';
             <h4>Order details</h4>
             <ul>
                 <?php foreach ($foodLines as $line): ?>
-                    <li><?= h($line['food']['FoodName']) ?> × <?= (int) $line['qty'] ?> · <?= money_rm((float) $line['sub']) ?></li>
+                    <li>
+                        <?= h($line['food']['FoodName']) ?> × <?= (int) $line['qty'] ?> ·
+                        <?= (int) $line['points_paid'] > 0
+                            ? (int) $line['points_paid'] . ' points'
+                            : money_rm((float) $line['sub']) ?>
+                    </li>
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
@@ -348,13 +417,41 @@ require dirname(__DIR__) . '/includes/header.php';
         <div class="alert alert-error"><?= h($error) ?></div>
     <?php endforeach; ?>
     <form method="post">
+        <!-- CSRF token is included in the form to protect against cross-site request forgery attacks. The token is generated and verified on the server side to ensure that the form submission is legitimate. -->
         <input type="hidden" name="csrf" value="<?= h(csrf_token()) ?>">
         <h3><?= $foodOnly ? 'Add on' : 'Pre-order food' ?></h3>
         <?php foreach ($foodItems as $food): ?>
-            <div class="toolbar">
-                <!-- Each food item in the checkout form displays the food name, type, price, and available stock. Customers can specify the quantity they wish to order, which is limited to the available stock. The quantity input is pre-filled with any previously selected quantities from the session or form submission. -->
-                <span><?= h($food['FoodName']) ?> (<?= h($food['FoodType']) ?>) · <?= money_rm((float) $food['FoodPrice']) ?> · stock <?= (int) $food['FoodQty'] ?></span>
-                <input style="max-width:90px" type="number" min="0" max="<?= (int) $food['FoodQty'] ?>" name="food_qty[<?= (int) $food['FoodID'] ?>]" value="<?= (int) ($foodQty[$food['FoodID']] ?? 0) ?>">
+            <?php
+            $foodId = (int) $food['FoodID'];
+            $pointsRequired = (int) $food['PointsRequired'];
+            $selectedFoodPayment = $foodPaymentModes[$foodId] ?? 'cash';
+            $selectedFoodQty = max(0, (int) ($foodQty[$food['FoodID']] ?? 0));
+            $availableFoodQty = max(0, (int) $food['FoodQty']);
+            ?>
+            <div class="food-checkout-row">
+                <span class="food-checkout-description"><?= h($food['FoodName']) ?> (<?= h($food['FoodType']) ?>) · <?= money_rm((float) $food['FoodPrice']) ?> · stock <?= $availableFoodQty ?></span>
+                <div class="food-checkout-controls">
+                    <?php if ($pointsRequired > 0): ?>
+                        <div class="food-checkout-control food-payment-control">
+                            <label for="food-payment-<?= $foodId ?>">Pay with</label>
+                            <select id="food-payment-<?= $foodId ?>" name="food_payment[<?= $foodId ?>]">
+                                <option value="cash" <?= $selectedFoodPayment === 'cash' ? 'selected' : '' ?>>Cash (<?= money_rm((float) $food['FoodPrice']) ?>)</option>
+                                <option value="points" <?= $selectedFoodPayment === 'points' ? 'selected' : '' ?>>Points (<?= $pointsRequired ?>)</option>
+                            </select>
+                        </div>
+                    <?php endif; ?>
+                    <div class="food-checkout-control food-quantity-control">
+                        <input
+                            id="food-qty-<?= $foodId ?>"
+                            type="number"
+                            name="food_qty[<?= $foodId ?>]"
+                            min="0"
+                            max="<?= $availableFoodQty ?>"
+                            value="<?= $selectedFoodQty ?>"
+                            aria-label="Quantity for <?= h($food['FoodName']) ?>"
+                        >
+                    </div>
+                </div>
             </div>
         <?php endforeach; ?>
         <!-- The reward voucher selection allows customers to choose from their available reward vouchers to apply a discount to their order. If no vouchers are available, a message is displayed indicating that there are no unused reward vouchers. -->
@@ -378,7 +475,8 @@ require dirname(__DIR__) . '/includes/header.php';
             <?php endforeach; ?>
         </select>
         <!-- The order summary displays the subtotal for tickets and food, the total discounts applied from promotions and vouchers, and the final grand total to be paid. Customers can apply discounts or proceed to pay for their order. -->
-        <p>Tickets: <?= money_rm($ticketSubtotal) ?> · Food: <?= money_rm($foodTotal) ?> · Promo: <?= money_rm($discount) ?> · Voucher: <?= money_rm($voucherDiscount) ?></p>
+        <p>Tickets: <?= money_rm($ticketSubtotal) ?> · Food: <?= money_rm($foodTotal) ?> · Food paid with points: <?= $foodPointsTotal ?> · Promo: <?= money_rm($discount) ?> · Voucher: <?= money_rm($voucherDiscount) ?></p>
+        <p class="muted">Available points: <?= $pointsBalance ?></p>
         <h3>Total <?= money_rm($grand) ?></h3>
         <div class="form-actions">
             <button class="btn btn-ghost" type="submit" name="recalc" value="1">Apply discounts</button>

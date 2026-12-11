@@ -64,7 +64,7 @@ require dirname(__DIR__) . '/includes/header.php';
     <h3><?= h($info['TierName']) ?> member</h3>
     <p>Point balance: <strong><?= (int) $info['PointsBalance'] ?></strong></p>
     <p>Total points earned: <strong><?= (int) $info['TotalPoints'] ?></strong></p>
-    <p class="muted">Earn rate: <?= h($info['GetPointRate']) ?>x ticket amount after a successful payment.
+    <p class="muted">Earn rate: <?= h($info['GetPointRate']) ?>x cash-paid ticket and food amount after a successful payment.
         <?= $next ? 'Reach ' . (int) $next['RequiredPoints'] . ' total points for ' . h($next['TierName']) . '.' : 'You are on the highest tier.' ?></p>
 </div>
 <div class="card" style="margin-bottom:18px">
